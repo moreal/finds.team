@@ -1,7 +1,7 @@
 {
   "name": "finds-team",
   "private": true,
-  "packageManager": "pnpm@12.5.1",
+  "packageManager": "pnpm@12.10.1",
   "scripts": {
     "relay:check": "pnpm --dir frontend relay:validate && pnpm --dir frontend test --run src/relay/__tests__/codegen.test.ts && cd backend && ./gradlew :domain:test :application:test :adapter-persistence:test :adapter-graphql:test :bootstrap:test",
     "frontend:check": "pnpm --dir frontend relay:validate && pnpm --dir frontend typecheck && pnpm --dir frontend test --run && pnpm --dir frontend test:e2e && pnpm --dir frontend build && pnpm --dir frontend test:built",
