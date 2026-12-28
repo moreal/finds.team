@@ -1,14 +1,14 @@
 # Frontend compatibility foundation
 
 The validated baseline is Solid/Web `2.0.0-rc.9`, TanStack Start/Router
-`2.0.0-rc.8`, Relay compiler/runtime `20.1.1`, and Vite `8.3.0`.
+`2.0.0-rc.8`, Relay compiler/runtime `20.1.1`, and Vite `8.3.8`.
 
 ## Resolved package matrix
 
 The exact direct versions below are present in `pnpm-lock.yaml` and were
 confirmed from the installed graph with `pnpm list --depth 0 --json`. The Nix
 shell resolves Node `24.19.0`; the root `packageManager` and Corepack-managed
-lock resolve pnpm `12.5.1`.
+lock resolve pnpm `12.10.1`.
 
 | Package | Resolved version | Scope |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ lock resolve pnpm `12.5.1`.
 | `tabbable` | `6.5.0` | Active native Dialog focus traversal |
 | `@kobalte/core` | `2.0.0-alpha.2` | Test-only failed candidate; native controls are active |
 | `@tanstack/solid-virtual` | `3.13.40` | Test-only failed candidate; virtual-core is active |
-| `vite` / `vite-plugin-solid` | `8.3.0` / `3.0.0-next.27` | Build and Solid transform |
+| `vite` / `vite-plugin-solid` | `8.3.8` / `3.0.0-next.27` | Build and Solid transform |
 | `vite-plugin-relay-lite` / `vite-plugin-cjs-interop` | `0.12.0` / `4.0.3` | Relay transform and runtime interop |
-| `typescript` / `vitest` | `5.9.3` / `5.0.1` | Type and unit-test gates |
+| `typescript` / `vitest` | `5.9.3` / `5.0.5` | Type and unit-test gates |
 | `@playwright/test` | `1.63.0` | Browser compatibility gate |
 | `@solidjs/testing-library` / `@testing-library/jest-dom` | `1.0.0-beta.3` / `7.0.1` | DOM test support |
 | `jsdom` / `@types/jsdom` | `28.1.0` / `28.0.3` | DOM test environment and types |
@@ -48,7 +48,7 @@ named here; none has an additional override:
 | `@kobalte/utils@2.0.0-alpha.0` → `@solidjs/web`, `solid-js` | exact `2.0.0-rc.0` | `2.0.0-rc.9` | Transitive test-only Kobalte candidate. |
 | `@solid-primitives/utils@6.4.1`, `refs@1.1.4`, `static-store@0.1.4`, `styles@0.1.4`, `rootless@1.5.4`, `scheduled@1.5.3`, `event-listener@2.4.6`, `media@2.3.6`, `keyboard@1.3.7`, `bounds@0.1.7`, `resize-observer@2.2.0` → `solid-js` | `^1.6.12` | `2.0.0-rc.9` | Transitive through the TanStack router's Solid devtools graph; covered by SSR, hydration, DOM, type, browser, and build gates. |
 | `@solid-devtools/logger@0.9.11`, `shared@0.20.0`, `debugger@0.28.1` → `solid-js` | `^1.9.0` | `2.0.0-rc.9` | Transitive through `@tanstack/solid-router@2.0.0-rc.8`; same active-runtime gate coverage. |
-| `vite-plugin-relay-lite@0.12.0` → `vite` | `^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0` | `8.3.0` | Build-time Relay transform; covered by codegen, query, hydration, typecheck, and production-build gates. |
+| `vite-plugin-relay-lite@0.12.0` → `vite` | `^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0` | `8.3.8` | Build-time Relay transform; covered by codegen, query, hydration, typecheck, and production-build gates. |
 
 The only package patch is scoped to `@tanstack/solid-start@2.0.0-rc.8`
 (`d42e4d6f8a1e052341af34680b1cae9e42c41672d69e1aba20a885569e830035`
