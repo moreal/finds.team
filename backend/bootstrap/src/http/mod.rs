@@ -1,5 +1,3 @@
-//! The HTTP boundary. A request reaches only what [`Web::route`] lists; everything else is denied.
-
 mod client;
 mod otp;
 
@@ -52,7 +50,6 @@ pub struct Web {
     pub crawls: Arc<CrawlScheduler>,
 }
 
-/// Exclusive access for the rest of the request. `None` without a valid session cookie.
 type LockedSession = Option<OwnedMutexGuard<Session>>;
 type Reply = Result<Response, Rejection>;
 
@@ -136,7 +133,6 @@ async fn handle(State(web): State<Arc<Web>>, ConnectInfo(peer): ConnectInfo<Sock
 }
 
 impl Caller {
-    /// Trace IDs are optional but must be valid when present.
     fn command_metadata(&self) -> Option<CommandMetadata> {
         let random = TraceIds::random();
         let id = |name, default| header(&self.headers, name).map_or(Some(default), parse_uuid);
@@ -256,7 +252,6 @@ impl Web {
         }
     }
 
-    /// Records a rejection for security review, then answers it whether or not that worked.
     async fn conclude(&self, caller: &Caller, reply: Reply) -> Response {
         let rejection = match reply {
             Ok(response) => return response,
@@ -284,7 +279,6 @@ impl Web {
     async fn session(&self, headers: &HeaderMap) -> LockedSession {
         let id = cookie(headers, SESSION_COOKIE)?;
         let session = self.sessions.find(id)?.lock_owned().await;
-        // A login or logout may have replaced the ID while this request waited.
         (session.id() == id).then_some(session)
     }
 
@@ -315,7 +309,6 @@ impl Web {
         })))
     }
 
-    /// The browser session ends only after the stored session is revoked, so a failure can be retried.
     async fn logout(&self, session: &mut Session) -> Reply {
         if let Some(principal) = self.ceremonies.principal(session.login).await? {
             let metadata = CommandMetadata {
@@ -404,7 +397,6 @@ async fn optional_body<T: DeserializeOwned + Default>(caller: &Caller, body: Bod
     serde_json::from_slice::<Option<T>>(&body).map(Option::unwrap_or_default).map_err(|_| MALFORMED_PASSKEY)
 }
 
-/// `None` when the body exceeds the limit or does not arrive in time.
 async fn read_body(caller: &Caller, body: Body, limit: usize) -> Option<Bytes> {
     let declared = header(&caller.headers, "content-length").and_then(|length| length.parse::<usize>().ok());
     if declared.is_some_and(|length| length > limit) {

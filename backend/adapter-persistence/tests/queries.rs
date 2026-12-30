@@ -1,5 +1,3 @@
-//! What the public search returns, compared with the domain's own definition of each filter.
-
 mod support;
 
 use std::collections::BTreeSet;
@@ -31,7 +29,6 @@ struct Row<'a> {
     site: i64,
     title: &'a str,
     status: &'a str,
-    /// Seconds after [`now`].
     updated: u64,
     classified: bool,
     skills: &'a [(&'a str, &'a str)],
@@ -129,7 +126,9 @@ async fn every_filter_selects_exactly_what_the_domain_says_it_matches() {
         let classified = random.random_bool(0.8);
         let skills: Vec<_> = SKILLS
             .into_iter()
-            .filter_map(|skill| random.random_bool(0.4).then(|| (skill, *levels.choose(&mut random).unwrap())))
+            .map(|skill| (skill, *levels.choose(&mut random).unwrap(), random.random_bool(0.4)))
+            .filter(|(.., mentioned)| *mentioned)
+            .map(|(skill, level, _)| (skill, level))
             .collect();
         let row = Row {
             site: random.random_range(1..=2),

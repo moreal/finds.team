@@ -18,12 +18,9 @@ pub const USER: UserId = UserId(Uuid::from_u128(1));
 pub const EMAIL: &str = "Private@Example.test";
 pub const KEY: u8 = 9;
 
-/// A database of its own for each test, owned by the administrator of the test server.
 pub struct Database {
     pub options: PgConnectOptions,
-    /// Connected as the owner of the schema.
     pub owner: PgPool,
-    /// Adapters connected as the runtime role, as in production.
     pub store: Postgres,
     pub runtime: PgPool,
 }
@@ -132,7 +129,6 @@ impl Database {
         site
     }
 
-    /// An active administrator with one Passkey per given ID and one session.
     pub async fn account(&self, credentials: &[&str]) -> UserSession {
         let mut tx = self.begin().await;
         let email = EmailAddress::new(EMAIL).unwrap();

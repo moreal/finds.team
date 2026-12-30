@@ -13,12 +13,9 @@ use crate::timestamp::{Timestamp, at, optional_at};
 use crate::transaction::Work;
 use crate::{Stored, batch_limit, ensure, stored};
 
-/// Registration challenges live as long as their session's replay window; this keeps consumed and
-/// expired sign-in challenges around for diagnosis for the same time.
-const RETENTION: Duration = Duration::from_secs(86_400);
+const RESTRICTED_SESSION_REPLAY_WINDOW: Duration = Duration::from_secs(86_400);
 
-/// One statement reads the whole aggregate, so concurrent recovery cannot produce a mixed one.
-macro_rules! select_user {
+macro_rules! select_user_with_credentials_at_once {
     ($condition:literal) => {
         concat!(
             "SELECT id, email, status,
@@ -50,7 +47,7 @@ impl Work {
         let key = i64::from_be_bytes(digest[..8].try_into().expect("a digest has 32 bytes"));
         sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(key).execute(&mut *self.sql).await?;
         self.locked.insert(email.normalized().to_owned());
-        let row = sqlx::query(select_user!("normalized_email = $1"))
+        let row = sqlx::query(select_user_with_credentials_at_once!("normalized_email = $1"))
             .bind(email.normalized())
             .fetch_optional(&mut *self.sql)
             .await?;
@@ -58,7 +55,10 @@ impl Work {
     }
 
     pub(crate) async fn user(&mut self, id: UserId) -> Stored<Option<User>> {
-        let row = sqlx::query(select_user!("id = $1")).bind(id.0).fetch_optional(&mut *self.sql).await?;
+        let row = sqlx::query(select_user_with_credentials_at_once!("id = $1"))
+            .bind(id.0)
+            .fetch_optional(&mut *self.sql)
+            .await?;
         row.as_ref().map(user).transpose()
     }
 
@@ -319,7 +319,8 @@ impl Work {
                SELECT id FROM restricted_sessions WHERE expires_at <= $1
                ORDER BY expires_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)",
         );
-        let query = query.bind(Timestamp(now.saturating_sub(RETENTION))).bind(batch_limit(limit)?);
+        let query =
+            query.bind(Timestamp(now.saturating_sub(RESTRICTED_SESSION_REPLAY_WINDOW))).bind(batch_limit(limit)?);
         Ok(query.execute(&mut *self.sql).await?.rows_affected())
     }
 
@@ -489,7 +490,8 @@ impl Work {
                SELECT id FROM webauthn_challenges WHERE restricted_session_id IS NULL AND expires_at <= $1
                ORDER BY expires_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)",
         );
-        let query = query.bind(Timestamp(now.saturating_sub(RETENTION))).bind(batch_limit(limit)?);
+        let query =
+            query.bind(Timestamp(now.saturating_sub(RESTRICTED_SESSION_REPLAY_WINDOW))).bind(batch_limit(limit)?);
         Ok(query.execute(&mut *self.sql).await?.rows_affected())
     }
 }

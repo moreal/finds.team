@@ -46,7 +46,6 @@ const ROLE_OUTCOMES: &[SecurityChange] = &[Changed, Unchanged, Forbidden, NotFou
 const GRANT_ROLE: Operation = Operation { name: "role.grant", outcomes: ROLE_OUTCOMES };
 const REVOKE_ROLE: Operation = Operation { name: "role.revoke", outcomes: ROLE_OUTCOMES };
 
-/// An authorized principal acting on its own locked account.
 struct Authorized {
     user: User,
     now: Instant,
@@ -57,8 +56,7 @@ enum Step {
     Run(CommandRequestKey),
 }
 
-/// Callers authorize first, so a retry after a role or session change is denied, not replayed.
-async fn begin(
+async fn begin_authorized(
     tx: &mut dyn Transaction,
     actor: UserId,
     operation: &Operation,
@@ -114,7 +112,7 @@ impl Identity {
             return Ok(Forbidden);
         };
         let semantics = Semantics::fields([("credential", credential_id.as_str().into())]);
-        let result = match begin(tx, user.id(), &REMOVE_PASSKEY, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, user.id(), &REMOVE_PASSKEY, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 let result = match user.remove_credential(credential_id) {
@@ -155,7 +153,7 @@ impl Identity {
         let Some(label) = passkey_label(label) else { return Ok(InvalidLabel) };
         let semantics =
             Semantics::fields([("credential", credential_id.as_str().into()), ("label", label.as_str().into())]);
-        let result = match begin(tx, user.id(), &RENAME_PASSKEY, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, user.id(), &RENAME_PASSKEY, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 let result = match tx.credential(credential_id).await? {
@@ -236,7 +234,7 @@ impl Identity {
         let material = &registration.material;
         let semantics =
             Semantics::fields([("label", label.as_str().into()), ("credential", material_semantics(material))]);
-        let key = match begin(tx, user.id(), &REGISTER_PASSKEY, metadata, semantics, now).await? {
+        let key = match begin_authorized(tx, user.id(), &REGISTER_PASSKEY, metadata, semantics, now).await? {
             Step::Answered(result) => return Ok(result),
             Step::Run(key) => key,
         };
@@ -318,7 +316,7 @@ impl Identity {
         });
         let (Some(user), Some(session)) = (active, session) else { return Ok(Forbidden) };
         let semantics = Semantics::fields([("session", session.id.0.into())]);
-        let result = match begin(tx, user.id(), &LOGOUT, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, user.id(), &LOGOUT, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 if session.revoked_at.is_none() {
@@ -353,7 +351,7 @@ impl Identity {
         let Some(Authorized { user, now }) = authorized else { return Ok(Forbidden) };
         let semantics =
             Semantics::fields([("session", session_id.0.into()), ("requestingSession", principal.session_id.0.into())]);
-        let result = match begin(tx, user.id(), &REVOKE_SESSION, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, user.id(), &REVOKE_SESSION, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 let result = match tx.session(session_id).await? {
@@ -392,7 +390,7 @@ impl Identity {
             return Ok(Forbidden);
         };
         let semantics = Semantics::fields([("except", principal.session_id.0.into())]);
-        let result = match begin(tx, user.id(), &REVOKE_OTHER_SESSIONS, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, user.id(), &REVOKE_OTHER_SESSIONS, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 let sessions = tx.sessions(user.id()).await?;
@@ -451,14 +449,13 @@ impl Identity {
         let tx = &mut *owned;
         let actor = tx.user(principal.actor.user_id).await?;
         let other = tx.user(target).await?;
-        // A fixed lock order prevents deadlock between administrators changing each other's roles.
-        let emails: std::collections::BTreeMap<_, _> = [actor, other]
+        let emails_in_lock_order: std::collections::BTreeMap<_, _> = [actor, other]
             .iter()
             .flatten()
             .map(|user| (user.email().normalized().to_owned(), user.email().clone()))
             .collect();
         let mut users = Vec::new();
-        for email in emails.values() {
+        for email in emails_in_lock_order.values() {
             users.extend(tx.lock_user(email).await?);
         }
         let find = |id: UserId| users.iter().find(|user| user.id() == id);
@@ -471,7 +468,7 @@ impl Identity {
             return Ok(Forbidden);
         }
         let semantics = Semantics::fields([("target", target.0.into()), ("role", role.name().into())]);
-        let result = match begin(tx, principal.actor.user_id, operation, metadata, semantics, now).await? {
+        let result = match begin_authorized(tx, principal.actor.user_id, operation, metadata, semantics, now).await? {
             Step::Answered(result) => result,
             Step::Run(key) => {
                 let change = find(target).map(|user| match action {

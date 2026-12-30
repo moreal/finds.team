@@ -9,7 +9,7 @@ use crate::{html, sitemap};
 
 pub async fn crawl(fetcher: &Fetcher, site: &CareerSite) -> Result<Vec<RawPosting>, CrawlFailure> {
     let mut postings = Vec::new();
-    for url in sitemap::discover(fetcher, site.canonical_base_url.host()).await? {
+    for url in sitemap::discover_all_or_fail(fetcher, site.canonical_base_url.host()).await? {
         let Some(key) = posting_key(&url) else { continue };
         let page = fetcher.read_permitted(&url, "text/html").await?;
         postings.extend(parse(&page.text(), &url, key).map_err(parse_failure)?);
@@ -22,7 +22,6 @@ fn posting_key(url: &SiteUrl) -> Option<&str> {
     (!key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit())).then_some(key)
 }
 
-/// The posting on the page, or `None` when it is closed.
 fn parse(page: &str, url: &SiteUrl, key: &str) -> Result<Option<RawPosting>, &'static str> {
     let data = html::next_data(&html::parse(page));
     if data.is_empty() {

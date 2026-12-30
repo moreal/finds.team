@@ -1,5 +1,3 @@
-//! Provider-neutral mail types, the transport contract, and composable transport decorators.
-
 mod observed;
 mod priority;
 mod retry;

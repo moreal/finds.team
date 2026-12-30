@@ -35,7 +35,6 @@ async fn runs_never_overlap_and_survive_a_panic() {
     assert_eq!(running.load(Ordering::SeqCst), 0);
 }
 
-/// `.invalid` never resolves, so each run fails without contacting anything.
 async fn add_site(server: &Server, index: usize) {
     server
         .execute(format!(

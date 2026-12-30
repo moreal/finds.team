@@ -40,7 +40,6 @@ pub struct EnqueuedMail {
 }
 
 impl EnqueuedMail {
-    /// The code [`InMemoryNotifier`] enqueued.
     pub fn code(&self) -> VerificationCode {
         let mut input = self.plaintext.as_slice();
         take_utf(&mut input).expect("recipient");
@@ -77,7 +76,6 @@ pub struct State {
     pub challenges: HashMap<Uuid, (WebauthnChallenge, Option<Instant>)>,
 }
 
-/// Failures to inject into later operations.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Faults {
     pub audit: bool,
@@ -99,7 +97,6 @@ impl InMemoryStore {
         change(&mut *self.state.lock().await)
     }
 
-    /// Whether no transaction is open.
     pub fn is_idle(&self) -> bool {
         self.state.try_lock().is_ok()
     }
@@ -529,7 +526,6 @@ impl CrawlStore for InMemoryStore {
     }
 }
 
-/// Records events, or fails when [`RecordingSecurityEvents::unavailable`].
 #[derive(Default)]
 pub struct RecordingSecurityEvents {
     unavailable: bool,
@@ -575,7 +571,6 @@ impl Clock for ManualClock {
     }
 }
 
-/// Zero bytes, a chosen number and sequential identifiers.
 pub struct PredictableRandom {
     pub number: AtomicU32,
     next_id: AtomicU64,
@@ -601,18 +596,17 @@ impl SecureRandom for PredictableRandom {
     }
 }
 
-/// Real HMACs with public keys, including version selection and purpose separation.
-pub struct PublicKeyHashes {
+pub struct FixedKeyHashes {
     pub active_version: AtomicU32,
 }
 
-impl Default for PublicKeyHashes {
+impl Default for FixedKeyHashes {
     fn default() -> Self {
         Self { active_version: AtomicU32::new(1) }
     }
 }
 
-impl PublicKeyHashes {
+impl FixedKeyHashes {
     fn digest(version: i32, purpose: IdentityHashPurpose, binding: &str, value: &str) -> KeyedIdentityHash {
         let key = format!("public-test-key-{}-{version}", purpose.name());
         let mut framed = Vec::new();
@@ -625,7 +619,7 @@ impl PublicKeyHashes {
     }
 }
 
-impl IdentityHashes for PublicKeyHashes {
+impl IdentityHashes for FixedKeyHashes {
     fn hash(&self, purpose: IdentityHashPurpose, binding: &str, value: &str) -> KeyedIdentityHash {
         let active = self.active_version.load(Ordering::Relaxed) as i32;
         Self::digest(if purpose == IdentityHashPurpose::CommandScope { 1 } else { active }, purpose, binding, value)
@@ -636,7 +630,6 @@ impl IdentityHashes for PublicKeyHashes {
     }
 }
 
-/// Enqueues the recipient and code as plaintext, then fails when `unavailable` is set.
 #[derive(Default)]
 pub struct InMemoryNotifier {
     pub unavailable: std::sync::atomic::AtomicBool,

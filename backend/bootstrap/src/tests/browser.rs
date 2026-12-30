@@ -11,7 +11,6 @@ use tokio_rustls::TlsAcceptor;
 
 use super::support::*;
 
-/// Terminates HTTPS, which browsers require for Passkeys, with a certificate that only this test accepts.
 async fn serve_https(listener: TcpListener, server: String) {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let certified = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();

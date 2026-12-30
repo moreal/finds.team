@@ -27,12 +27,8 @@ pub struct MailSettings {
 }
 
 pub enum ProviderSettings {
-    /// Accepts mail without sending it, for local development.
     Discard,
-    Deliver {
-        smtp: Option<(i32, SmtpConfig)>,
-        ses: Option<(i32, SesSettings)>,
-    },
+    Deliver { smtp: Option<(i32, SmtpConfig)>, ses: Option<(i32, SesSettings)> },
 }
 
 pub struct SesSettings {
@@ -74,7 +70,7 @@ fn providers(properties: &Properties, profiles: &Profiles<'_>) -> Result<Provide
         .then(|| Ok((properties.number("finds.mail.ses.priority", "", 50)?, ses(properties)?)))
         .transpose()?;
     if properties.flag(RECORDING, "FINDS_MAIL_RECORDING")? {
-        let exclusive = profiles.is_development() && smtp.is_none() && ses.is_none();
+        let exclusive = profiles.include_development() && smtp.is_none() && ses.is_none();
         require(exclusive, RECORDING, "requires an exclusive explicit dev or test configuration")?;
         return Ok(ProviderSettings::Discard);
     }

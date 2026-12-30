@@ -8,7 +8,6 @@ use crate::ports::UserSessionId;
 
 pub const RECENT_AUTHENTICATION_WINDOW: Duration = Duration::from_secs(5 * 60);
 
-/// A user who signed in with a Passkey.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserActor {
     pub user_id: UserId,

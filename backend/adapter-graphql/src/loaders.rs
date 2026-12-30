@@ -25,7 +25,6 @@ const MAX_BATCH_SIZE: usize = 100;
 type BatchFuture<V> = Pin<Box<dyn Future<Output = finds_application::Result<Vec<V>>> + Send>>;
 type Waiters<V> = Vec<oneshot::Sender<Result<V>>>;
 
-/// Collects the keys requested while a query resolves and reads them with one port call.
 pub struct Batch<K, V> {
     fetch: Box<dyn Fn(Vec<K>) -> BatchFuture<V> + Send + Sync>,
     pending: Mutex<HashMap<K, Waiters<V>>>,

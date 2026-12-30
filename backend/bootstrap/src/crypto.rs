@@ -33,7 +33,6 @@ impl SecureRandom for SystemRandom {
     }
 }
 
-/// Derives an independent key for each purpose from versioned key material.
 pub struct VersionedHashes {
     active: i32,
     command_scope: i32,

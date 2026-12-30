@@ -14,7 +14,7 @@ use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::pages::{Clause, PageQuery, after, canonical_time, canonical_uuid, fetch, positive_id};
+use crate::pages::{Clause, PageQuery, after, canonical_time, canonical_uuid, fetch_from_one_snapshot, positive_id};
 use crate::timestamp::{Timestamp, at, optional_at};
 use crate::{Postgres, Stored, crawl, stored};
 
@@ -68,7 +68,7 @@ fn history_page(site_id: CareerSiteId, request: &ConnectionRequest) -> Page<Craw
     let after = after(request, &scope, positive_id)?;
     Ok(PageQuery {
         from: Clause::new("crawl_runs c"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "c.*",
         condition: Clause::new("c.career_site_id = ").integer(site_id.value()),
         after: after.map(|id| Clause::new("(c.id < ").integer(id).sql(")")),
@@ -85,7 +85,7 @@ fn status_page(request: &ConnectionRequest) -> Page<CrawlStatus> {
     let after = after(request, &scope, positive_id)?;
     Ok(PageQuery {
         from: Clause::new("career_sites c"),
-        join: " LEFT JOIN LATERAL (
+        join_for_returned_rows: " LEFT JOIN LATERAL (
             SELECT id, outcome, finished_at FROM crawl_runs WHERE career_site_id = c.id ORDER BY id DESC LIMIT 1
           ) latest ON true",
         columns: "c.id AS site_id, latest.id AS run_id, latest.outcome, latest.finished_at",
@@ -126,7 +126,7 @@ fn audit_page(filter: &AuditFilter, request: &ConnectionRequest) -> Page<AuditRe
     ];
     Ok(PageQuery {
         from: Clause::new("audit_events a"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "a.*",
         condition: conditions.into_iter().flatten().fold(Clause::new("true"), Clause::and),
         after: after
@@ -184,11 +184,15 @@ impl OperationsQueries for Postgres {
     }
 
     async fn crawl_history(&self, keys: &[(CareerSiteId, ConnectionRequest)]) -> Result<Vec<PageResult<CrawlRunView>>> {
-        Ok(fetch(&self.pool, keys.iter().map(|(site_id, page)| history_page(*site_id, page)).collect()).await?)
+        Ok(fetch_from_one_snapshot(
+            &self.pool,
+            keys.iter().map(|(site_id, page)| history_page(*site_id, page)).collect(),
+        )
+        .await?)
     }
 
     async fn crawl_statuses(&self, pages: &[ConnectionRequest]) -> Result<Vec<PageResult<CrawlStatus>>> {
-        Ok(fetch(&self.pool, pages.iter().map(status_page).collect()).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, pages.iter().map(status_page).collect()).await?)
     }
 
     async fn crawl_runs(&self, ids: &[CrawlRunId]) -> Result<Vec<Option<CrawlRunView>>> {
@@ -196,7 +200,8 @@ impl OperationsQueries for Postgres {
     }
 
     async fn audit_pages(&self, keys: &[(AuditFilter, ConnectionRequest)]) -> Result<Vec<PageResult<AuditRecord>>> {
-        Ok(fetch(&self.pool, keys.iter().map(|(filter, page)| audit_page(filter, page)).collect()).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, keys.iter().map(|(filter, page)| audit_page(filter, page)).collect())
+            .await?)
     }
 
     async fn audit_events(&self, ids: &[Uuid]) -> Result<Vec<Option<AuditRecord>>> {

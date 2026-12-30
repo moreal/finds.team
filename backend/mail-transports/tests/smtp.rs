@@ -185,15 +185,15 @@ async fn send(config: SmtpConfig) -> DeliveryResult {
 
 fn accepted() -> DeliveryResult {
     let message_id = "<0fd1ca40-aaaa-4bbb-8ccc-000000000001@mail.invalid>".into();
-    DeliveryResult::Accepted { provider: MailProvider::from_static("smtp"), message_id }
+    DeliveryResult::Accepted { provider: MailProvider::unchecked_static("smtp"), message_id }
 }
 
 fn rejected(failure: MailFailure, retryable: bool) -> DeliveryResult {
-    DeliveryResult::Rejected { provider: MailProvider::from_static("smtp"), failure, retryable }
+    DeliveryResult::Rejected { provider: MailProvider::unchecked_static("smtp"), failure, retryable }
 }
 
 fn indeterminate(failure: MailFailure) -> DeliveryResult {
-    DeliveryResult::Indeterminate { provider: MailProvider::from_static("smtp"), failure }
+    DeliveryResult::Indeterminate { provider: MailProvider::unchecked_static("smtp"), failure }
 }
 
 #[tokio::test]

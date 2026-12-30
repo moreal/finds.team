@@ -15,7 +15,6 @@ async fn migrations_apply_once_and_leave_flyways_history() {
     let mut second = PgConnection::connect_with(&database.options).await.unwrap();
     let (first, second) = tokio::join!(migrate(&mut first), migrate(&mut second));
     assert_eq!(first.unwrap() + second.unwrap(), 9, "concurrent starts share the work");
-    // The checksums Flyway 13 records for the same files.
     let history =
         "SELECT string_agg(concat_ws(':', installed_rank, version, description, type, script, checksum), E'\\n'
                      ORDER BY installed_rank) FROM flyway_schema_history WHERE success";

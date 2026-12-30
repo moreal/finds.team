@@ -182,14 +182,12 @@ impl Postgres {
             Some("SUCCESS") => return counts(&run),
             Some(_) => return ensure(false, "Crawl run already failed").map(|()| CrawlChangeCounts::default()),
         }
-        // An expired worker's run stays pending until maintenance, so the run alone is no fence.
-        // Holding the lease row keeps another worker from taking over before this commits.
-        let held: Option<(String, Timestamp)> =
+        let locked_lease: Option<(String, Timestamp)> =
             sqlx::query_as("SELECT owner, expires_at FROM crawl_leases WHERE career_site_id = $1 FOR UPDATE")
                 .bind(lease.site_id.value())
                 .fetch_optional(&mut *transaction)
                 .await?;
-        let owned = held.is_some_and(|(owner, expires_at)| owner == lease.owner && expires_at.0 > finished_at);
+        let owned = locked_lease.is_some_and(|(owner, expires_at)| owner == lease.owner && expires_at.0 > finished_at);
         let site_id: i64 = run.try_get("career_site_id")?;
         ensure(
             owned && site_id == lease.site_id.value() && finished_at < lease.expires_at,
@@ -237,7 +235,6 @@ impl Postgres {
 
     async fn fail_abandoned_runs(&self, now: Instant, started_before: Instant, limit: u32) -> Stored<u64> {
         ensure(started_before <= now, "Abandoned runs must have started in the past")?;
-        // Only a lease acquired for this very run keeps it alive; a newer one belongs to another.
         let query = sqlx::query(
             "WITH abandoned AS (
                SELECT r.id FROM crawl_runs r

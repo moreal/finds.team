@@ -21,7 +21,7 @@ fn message() -> MailMessage {
 }
 
 fn provider(name: &'static str) -> MailProvider {
-    MailProvider::from_static(name)
+    MailProvider::unchecked_static(name)
 }
 
 fn accepted(name: &'static str) -> DeliveryResult {

@@ -11,7 +11,6 @@ use sqlx::{PgConnection, Row};
 use crate::timestamp::{Timestamp, at, optional_at};
 use crate::{Postgres, Stored, ensure, stored};
 
-/// Reads a posting `j` with its skills in one statement, and therefore from one snapshot.
 macro_rules! posting_columns {
     () => {
         "j.*, (
@@ -83,9 +82,7 @@ pub(crate) async fn apply(connection: &mut PgConnection, site_id: CareerSiteId, 
             .bind(Timestamp(touch.observed_at))
             .fetch_optional(&mut *connection)
             .await?;
-        // Classifies again, so that unchanged postings also pick up a newer taxonomy.
-        let raw = raw_posting(&stored(row, STALE)?)?;
-        classify(connection, touch.posting.id.value(), &raw).await?;
+        classify_with_current_taxonomy(connection, &stored(row, STALE)?).await?;
     }
     for miss in &plan.mark_missing {
         let query = sqlx::query(
@@ -201,6 +198,10 @@ async fn classify(connection: &mut PgConnection, id: i64, raw: &RawPosting) -> S
     Ok(())
 }
 
+async fn classify_with_current_taxonomy(connection: &mut PgConnection, row: &PgRow) -> Stored<()> {
+    classify(connection, row.try_get("id")?, &raw_posting(row)?).await
+}
+
 fn raw_posting(row: &PgRow) -> Stored<RawPosting> {
     let mut raw = RawPosting::new(
         row.try_get("external_key")?,
@@ -215,7 +216,6 @@ fn raw_posting(row: &PgRow) -> Stored<RawPosting> {
     Ok(raw)
 }
 
-/// Decodes a row selected with [`posting_columns`].
 pub(crate) fn job_posting(row: &PgRow) -> Stored<JobPosting> {
     let raw = raw_posting(row)?;
     let classification = classification(row, &raw)?;

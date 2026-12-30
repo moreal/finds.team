@@ -213,7 +213,6 @@ pub enum CommandResourceId {
     Uuid(Uuid),
 }
 
-/// A versioned semantic result rather than an HTTP response.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredCommandResult {
     pub version: i32,

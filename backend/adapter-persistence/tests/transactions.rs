@@ -12,7 +12,7 @@ use finds_application::ports::*;
 use finds_application::testing::*;
 use finds_domain::identity::*;
 use finds_domain::time::Instant;
-use sqlx::Row;
+use sqlx::{Executor, Row};
 use support::*;
 use uuid::Uuid;
 
@@ -123,11 +123,10 @@ async fn a_failed_operation_prevents_the_commit() {
 
     let mut tx = database.begin().await;
     let site = new_site("a.example", "A");
-    tokio::select! {
-        biased;
-        _ = tx.insert_site(&site) => panic!("the insertion was not interrupted"),
-        () = std::future::ready(()) => {}
-    }
+    let mut blocker = database.owner.begin().await.unwrap();
+    blocker.execute("LOCK TABLE career_sites").await.unwrap();
+    assert!(tokio::time::timeout(Duration::from_millis(100), tx.insert_site(&site)).await.is_err());
+    drop(blocker);
     assert!(tx.commit().await.is_err(), "a cancelled operation leaves its outcome unknown");
     assert_eq!(database.counts(EFFECTS).await, [0; 4]);
 }
@@ -462,7 +461,7 @@ async fn old_sign_in_challenges_are_purged() {
 struct Fixture {
     database: Arc<Database>,
     clock: Arc<ManualClock>,
-    hashes: Arc<PublicKeyHashes>,
+    hashes: Arc<FixedKeyHashes>,
     notifier: Arc<InMemoryNotifier>,
     identity: Arc<Identity>,
 }
@@ -471,7 +470,7 @@ impl Fixture {
     async fn new() -> Self {
         let database = Arc::new(Database::new().await);
         let clock = Arc::new(ManualClock::new(now()));
-        let hashes = Arc::new(PublicKeyHashes::default());
+        let hashes = Arc::new(FixedKeyHashes::default());
         let notifier = Arc::new(InMemoryNotifier::default());
         let identity = Arc::new(Identity {
             transactions: Arc::new(database.store.clone()),
@@ -484,7 +483,6 @@ impl Fixture {
         Self { database, clock, hashes, notifier, identity }
     }
 
-    /// An active account that proved its ownership in two recovery sessions.
     async fn recovering() -> (Self, [RestrictedSession; 2]) {
         let f = Self::new().await;
         f.database.account(&["old-a", "old-b"]).await;

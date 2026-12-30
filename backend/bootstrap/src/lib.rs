@@ -1,5 +1,3 @@
-//! Assembles the application: settings, HTTP boundary, scheduled work and mail delivery.
-
 mod additional;
 mod ceremonies;
 mod crypto;
@@ -215,7 +213,6 @@ fn report<T>(job: &str, result: finds_application::Result<T>) {
     }
 }
 
-/// The same UUID for the same name, for idempotency keys derived from what a command is about.
 fn name_uuid(name: &str) -> Uuid {
     uuid::Builder::from_md5_bytes(Md5::digest(name).into()).into_uuid()
 }

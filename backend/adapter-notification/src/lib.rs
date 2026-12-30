@@ -1,5 +1,3 @@
-//! Queues verification codes as encrypted mail and delivers the queue.
-
 mod dispatcher;
 mod notifier;
 mod verification_mail;

@@ -32,7 +32,7 @@ impl Fetcher {
         if !self.robots(url.host()).await?.allows(&path) {
             return Err(CrawlFailure::new(CrawlFailureCode::RobotsDenied, format!("robots.txt denied {path}")));
         }
-        let page = self.web.get(url, accept).await.map_err(|failure| {
+        let page = self.web.get_within_host(url, accept).await.map_err(|failure| {
             let code = match failure {
                 WebFailure::Timeout(_) => CrawlFailureCode::Timeout,
                 _ => CrawlFailureCode::SourceFetchFailed,
@@ -47,7 +47,6 @@ impl Fetcher {
     }
 }
 
-/// `path` must be empty or start with a slash and contain only characters legal in a URL.
 pub fn https_url(host: &SiteHost, path: &str) -> SiteUrl {
     SiteUrl::parse(&format!("https://{host}{path}")).expect("a site host and a legal path form a site URL")
 }

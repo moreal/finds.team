@@ -73,7 +73,6 @@ fn recording_mail_requires_an_exclusive_local_profile() {
     assert!(matches!(load(&DEVELOPMENT).unwrap().mail.providers, ProviderSettings::Discard));
 }
 
-/// Some limits belong to the transports, which are also built before the application starts.
 async fn start_mail(changes: &[&str]) -> Result<(), crate::StartError> {
     crate::delivery::transport(&production(changes)?.mail).await?;
     Ok(())

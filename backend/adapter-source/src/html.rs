@@ -32,7 +32,6 @@ pub fn select<'a>(document: &'a Html, selector: &'static str) -> Vec<ElementRef<
     document.select(&Selector::parse(selector).expect("a valid constant selector")).collect()
 }
 
-/// The trimmed JSON a Next.js page embeds for hydration, or an empty string.
 pub fn next_data(document: &Html) -> String {
     let script = select(document, "script#__NEXT_DATA__").into_iter().next();
     script.map(|script| trim(&script.text().collect::<String>()).to_owned()).unwrap_or_default()
@@ -50,12 +49,10 @@ pub fn fragment_text(fragment: &str) -> String {
     let body = QualName::new(None, ns!(html), local_name!("body"));
     let sink = HtmlTreeSink::new(Html::new_fragment());
     let parsed = driver::parse_fragment(sink, options(), body, Vec::new(), false).one(fragment);
-    text(parsed.root_element())
+    hashed_text(parsed.root_element())
 }
 
-/// The visible text with collapsed whitespace, where block elements and `<br>` separate words.
-/// Posting hashes depend on this exact form.
-pub fn text(root: ElementRef<'_>) -> String {
+pub fn hashed_text(root: ElementRef<'_>) -> String {
     let mut text = String::new();
     for edge in root.traverse() {
         match edge {

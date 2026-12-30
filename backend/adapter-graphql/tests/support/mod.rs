@@ -60,7 +60,6 @@ fn page<T>(nodes: Vec<T>) -> ConnectionPage<T> {
     ConnectionPage { edges: edges.collect(), has_next_page: true, has_previous_page: false, total_count }
 }
 
-/// Fixed answers that record every port call and its keys.
 #[derive(Default)]
 pub struct StubReads {
     pub calls: Mutex<Vec<String>>,
@@ -252,7 +251,6 @@ impl Harness {
         Self { store: InMemoryStore::default(), reads: Arc::default(), events: Arc::default() }
     }
 
-    /// Stores one site and an administrator with one Passkey and one session.
     pub async fn seeded() -> Self {
         let harness = Self::new();
         let seed = |state: &mut State| {
@@ -285,7 +283,7 @@ impl Harness {
                 transactions: store.clone(),
                 clock: clock.clone(),
                 random: Arc::new(PredictableRandom::default()),
-                hashes: Arc::new(PublicKeyHashes::default()),
+                hashes: Arc::new(FixedKeyHashes::default()),
                 notifier: Arc::new(InMemoryNotifier::default()),
                 initial_roles: Arc::new(AdministratorAllowlist::new([])),
             }),

@@ -1,5 +1,3 @@
-//! Permission for a signed-in user to register one more Passkey, retryable within the session.
-
 use adapter_graphql::NodeId;
 use finds_application::Result;
 use finds_application::ports::{RestrictedSessionId, RestrictedSessionScope};
@@ -48,7 +46,7 @@ impl Ceremonies {
                 && self.is_usable_addition(pending.restricted, user_id).await?;
             return Ok(usable.into());
         }
-        if additional.accepted.contains(&key) || additional.accepted.len() >= MAX_ACCEPTED_COMMANDS {
+        if additional.ever_accepted.contains(&key) || additional.ever_accepted.len() >= MAX_ACCEPTED_COMMANDS {
             return Ok(Permission::Forbidden);
         }
         let mut tx = self.identity.transactions.begin().await?;
@@ -57,7 +55,7 @@ impl Ceremonies {
         let Some(restricted) = restricted else { return Ok(Permission::Forbidden) };
         session.restricted = Some(restricted.id);
         additional.pending = Some(PendingAddition { key, restricted: restricted.id });
-        additional.accepted.insert(key);
+        additional.ever_accepted.insert(key);
         Ok(Permission::Granted)
     }
 

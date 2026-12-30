@@ -1,6 +1,3 @@
-//! Email codes for enrollment and recovery. Every outcome takes at least the same time, and none
-//! reveals whether an account exists.
-
 use std::time::Duration;
 
 use axum::body::Body;
@@ -20,7 +17,7 @@ use super::{Caller, LockedSession, Rejection, Reply, Web, json_response, read_bo
 
 const MAX_BODY: usize = 4096;
 const REJECTED: &str = "Authentication request rejected";
-const RESPONSE_FLOOR: Duration = Duration::from_millis(200);
+const ACCOUNT_HIDING_RESPONSE_FLOOR: Duration = Duration::from_millis(200);
 const JITTER_MILLIS: u32 = 21;
 
 const MALFORMED: Rejection = Rejection::new(StatusCode::BAD_REQUEST, REJECTED);
@@ -48,7 +45,7 @@ impl Web {
     ) -> Reply {
         caller.require_json()?;
         let jitter = Duration::from_millis(self.identity().random.below(JITTER_MILLIS).into());
-        let deadline = Instant::now() + RESPONSE_FLOOR + jitter;
+        let deadline = Instant::now() + ACCOUNT_HIDING_RESPONSE_FLOOR + jitter;
         let mut device_cookie = None;
         let body = read_body(caller, body, MAX_BODY).await;
         let reply = match body.and_then(|body| serde_json::from_slice(&body).ok()) {
@@ -107,11 +104,10 @@ impl Web {
         };
         let rejection = Rejection::new(StatusCode::UNAUTHORIZED, REJECTED).recorded(SecurityEventAction::OtpFailed);
         let restricted = restricted.ok_or(rejection)?;
-        Ok(self.start_restricted_session(session, restricted.id, restricted.scope).await)
+        Ok(self.replace_with_restricted_session(session, restricted.id, restricted.scope).await)
     }
 
-    /// Replaces the browser session, so proving an address never inherits an existing login.
-    async fn start_restricted_session(
+    async fn replace_with_restricted_session(
         &self,
         previous: LockedSession,
         id: RestrictedSessionId,
@@ -167,7 +163,6 @@ fn email(body: &Map<String, Value>) -> Result<EmailAddress, Rejection> {
     text(body, "email")?.and_then(|email| EmailAddress::new(email).ok()).ok_or(MALFORMED)
 }
 
-/// `None` when absent or null; any other type is malformed.
 fn text<'a>(body: &'a Map<String, Value>, name: &str) -> Result<Option<&'a str>, Rejection> {
     match body.get(name) {
         None | Some(Value::Null) => Ok(None),

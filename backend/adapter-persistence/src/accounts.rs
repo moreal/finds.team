@@ -7,7 +7,7 @@ use sqlx::Row;
 use sqlx::postgres::PgRow;
 use uuid::Uuid;
 
-use crate::pages::{Clause, PageQuery, after, canonical_uuid, fetch};
+use crate::pages::{Clause, PageQuery, after, canonical_uuid, fetch_from_one_snapshot};
 use crate::timestamp::{Timestamp, at, optional_at};
 use crate::{Postgres, StoreError, Stored};
 
@@ -19,7 +19,7 @@ fn passkey_page(
     let after = after(request, &scope, |[id]: [String; 1]| canonical_uuid(&id))?;
     Ok(PageQuery {
         from: Clause::new("passkey_credentials p"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "p.management_id, p.label, p.created_at, p.last_used_at",
         condition: Clause::new("p.user_id = ").uuid(user_id.0),
         after: after.map(|id| Clause::new("(p.management_id > ").uuid(id).sql(")")),
@@ -53,7 +53,7 @@ fn session_page(key: &SessionPageKey) -> std::result::Result<PageQuery<SessionSu
             .sql(" AND expires_at > ")
             .time(now)
             .sql(") s"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "s.id, s.created_at, s.expires_at, s.current",
         condition: Clause::new("s.user_id = ").uuid(key.user_id.0),
         after: after.map(|id| Clause::new("(s.id > ").uuid(id).sql(")")),
@@ -77,11 +77,15 @@ fn session(row: &PgRow) -> Stored<SessionSummary> {
 #[async_trait]
 impl AccountQueries for Postgres {
     async fn passkeys(&self, keys: &[(UserId, ConnectionRequest)]) -> Result<Vec<PageResult<ManagedPasskey>>> {
-        Ok(fetch(&self.pool, keys.iter().map(|(user_id, page)| passkey_page(*user_id, page)).collect()).await?)
+        Ok(fetch_from_one_snapshot(
+            &self.pool,
+            keys.iter().map(|(user_id, page)| passkey_page(*user_id, page)).collect(),
+        )
+        .await?)
     }
 
     async fn sessions(&self, keys: &[SessionPageKey]) -> Result<Vec<PageResult<SessionSummary>>> {
-        Ok(fetch(&self.pool, keys.iter().map(session_page).collect()).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, keys.iter().map(session_page).collect()).await?)
     }
 
     async fn credential_id(&self, user_id: UserId, management_id: Uuid) -> Result<Option<CredentialId>> {

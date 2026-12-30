@@ -1,5 +1,3 @@
-//! In-memory transports for tests and explicitly local deployments.
-
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -11,7 +9,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Accepts and remembers every message.
 pub struct RecordingTransport {
     provider: MailProvider,
     messages: Mutex<Vec<MailMessage>>,
@@ -39,7 +36,6 @@ impl MailTransport for RecordingTransport {
     }
 }
 
-/// Returns queued results in order and records the context of each attempt.
 pub struct ScriptedTransport {
     provider: MailProvider,
     results: Mutex<VecDeque<DeliveryResult>>,

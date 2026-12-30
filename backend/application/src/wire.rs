@@ -20,7 +20,6 @@ pub fn put_utf(output: &mut Vec<u8>, value: &str) -> Result<(), Invalid> {
     Ok(())
 }
 
-/// Reads one framed string and advances `input` past it.
 pub fn take_utf(input: &mut &[u8]) -> Option<String> {
     let (length, rest) = input.split_first_chunk::<2>()?;
     let (mut bytes, rest) = rest.split_at_checked(usize::from(u16::from_be_bytes(*length)))?;

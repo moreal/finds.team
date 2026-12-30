@@ -85,7 +85,6 @@ async fn revoke(store: &InMemoryStore) {
     store.edit(|state| state.sessions[0].revoked_at = Some(now())).await;
 }
 
-/// Principals whose own claims are not enough, whatever the stored account says.
 fn insufficient_principals() -> Vec<SessionPrincipal> {
     let changed = |change: fn(&mut SessionPrincipal)| {
         let mut principal = principal();

@@ -185,8 +185,7 @@ impl MailProvider {
         Ok(Self(value))
     }
 
-    /// For provider names fixed in source code.
-    pub fn from_static(value: &'static str) -> Self {
+    pub fn unchecked_static(value: &'static str) -> Self {
         Self(value.to_owned())
     }
 

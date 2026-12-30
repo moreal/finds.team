@@ -46,7 +46,6 @@ async fn start(database: &Database, site_id: CareerSiteId, at: Instant) -> Crawl
     run_id
 }
 
-/// Reconciles and applies a snapshot, twice to show that completion is idempotent.
 async fn crawl(database: &Database, site: &CareerSite, postings: Vec<RawPosting>, at: Instant) -> CrawlChangeCounts {
     let store = &database.store;
     let lease = lease(database, site.id, at).await;
@@ -252,7 +251,6 @@ async fn abandoned_runs_fail_in_batches_once_their_lease_expired() {
     assert_eq!(database.count("job_postings").await, 0);
 }
 
-/// Each fetch reports itself, then waits for its own permission to finish.
 struct GatedSource {
     calls: AtomicUsize,
     started: Semaphore,

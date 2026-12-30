@@ -1,5 +1,3 @@
-//! Browser sessions, kept in memory and identified by an opaque cookie.
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -14,40 +12,34 @@ use tokio::sync::Mutex;
 use tokio::time::Instant;
 use uuid::Uuid;
 
-use crate::ceremonies::{Ceremony, CompletedRegistration};
+use crate::ceremonies::{Ceremony, ReplayableRegistration};
 
 const IDLE_TIMEOUT: Duration = Duration::from_secs(12 * 3600);
 
-/// Holding the lock serializes the ceremonies of one browser session.
 pub type SharedSession = Arc<Mutex<Session>>;
 
 pub struct Session {
     id: String,
     csrf_token: [u8; 32],
-    /// Set only by a verified Passkey assertion.
     pub login: Option<Login>,
-    /// Present while the session may do nothing except register one Passkey.
     pub restricted: Option<RestrictedSessionId>,
     pub authentication: Option<Ceremony>,
     pub authentication_completed: bool,
     pub registration: Option<Ceremony>,
-    pub completed_registration: Option<CompletedRegistration>,
+    pub replayable_registration: Option<ReplayableRegistration>,
     pub additional: AdditionalPasskeys,
 }
 
-/// References to stored state, so roles and revocation are never cached here.
 #[derive(Clone, Copy)]
 pub struct Login {
     pub user_id: UserId,
     pub session_id: UserSessionId,
 }
 
-/// Retried begin and cancel commands of this session. Accepted keys are never forgotten, so a
-/// superseded, completed or canceled command cannot run again.
 #[derive(Default)]
 pub struct AdditionalPasskeys {
     pub pending: Option<PendingAddition>,
-    pub accepted: BTreeSet<Uuid>,
+    pub ever_accepted: BTreeSet<Uuid>,
     pub canceled: BTreeMap<Uuid, UserSessionId>,
 }
 
@@ -71,7 +63,7 @@ impl Session {
             authentication: None,
             authentication_completed: false,
             registration: None,
-            completed_registration: None,
+            replayable_registration: None,
             additional: AdditionalPasskeys::default(),
         }
     }
@@ -80,7 +72,6 @@ impl Session {
         &self.id
     }
 
-    /// Masked with fresh randomness, so that compressed responses cannot reveal it.
     pub fn masked_csrf_token(&self) -> String {
         let mask = token();
         let masked: Vec<u8> = self.csrf_token.iter().zip(mask).map(|(byte, mask)| byte ^ mask).collect();
@@ -124,7 +115,6 @@ impl Sessions {
         (id, session)
     }
 
-    /// Replaces the ID and CSRF token, so values planted before a login are worthless after it.
     pub fn rotate(&self, session: &mut Session) {
         let mut entries = self.entries();
         let entry = entries.remove(&session.id);

@@ -1,7 +1,3 @@
-//! Verification of WebAuthn registrations and assertions.
-//!
-//! Attestation is requested as `none`, so attestation statements are not evaluated.
-
 use std::io::Read;
 
 use aws_lc_rs::digest::{SHA256, digest};
@@ -17,13 +13,11 @@ const EDDSA: i64 = -8;
 const ES256: i64 = -7;
 const RS256: i64 = -257;
 
-/// COSE algorithm identifiers in order of preference.
-pub const ALGORITHMS: [i64; 3] = [EDDSA, ES256, RS256];
+pub const ALGORITHMS_BY_PREFERENCE: [i64; 3] = [EDDSA, ES256, RS256];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RelyingParty {
     pub id: String,
-    /// ASCII serializations of the accepted origins, as browsers report them.
     pub origins: Vec<String>,
 }
 
@@ -36,7 +30,6 @@ pub struct Registration {
     pub backed_up: bool,
 }
 
-/// What the server stored for the credential that signed an assertion.
 pub struct StoredKey<'a> {
     pub public_key_cose: &'a [u8],
     pub signature_count: u32,
@@ -56,8 +49,7 @@ pub struct SignedAssertion<'a> {
 }
 
 impl RelyingParty {
-    /// `None` when any check fails.
-    pub fn verify_registration(
+    pub fn verify_registration_without_attestation(
         &self,
         challenge: &[u8],
         client_data: &[u8],
@@ -67,7 +59,7 @@ impl RelyingParty {
         let attestation = decode_cbor(attestation_object)?;
         field(&attestation, "fmt")?.as_text()?;
         let data = self.check_authenticator_data(field(&attestation, "authData")?.as_bytes()?)?;
-        let (credential_id, public_key_cose) = data.credential?;
+        let NewCredential { id: credential_id, public_key_cose } = data.credential?;
         PublicKey::from_cose(&public_key_cose)?;
         Some(Registration {
             credential_id,
@@ -78,7 +70,6 @@ impl RelyingParty {
         })
     }
 
-    /// `None` when any check fails, including a signature counter that did not increase.
     pub fn verify_assertion(
         &self,
         challenge: &[u8],
@@ -144,10 +135,14 @@ impl RelyingParty {
     }
 }
 
+struct NewCredential {
+    id: Vec<u8>,
+    public_key_cose: Vec<u8>,
+}
+
 struct AuthenticatorData {
     signature_count: u32,
-    /// The credential ID and its COSE public key.
-    credential: Option<(Vec<u8>, Vec<u8>)>,
+    credential: Option<NewCredential>,
     backup_eligible: bool,
     backed_up: bool,
 }
@@ -163,14 +158,14 @@ fn take_cbor(rest: &mut &[u8]) -> Option<Value> {
     ciborium::de::from_reader_with_recursion_limit(rest.by_ref(), MAX_DEPTH).ok()
 }
 
-fn take_credential(rest: &mut &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+fn take_credential(rest: &mut &[u8]) -> Option<NewCredential> {
     const MAX_ID_LENGTH: usize = 1023;
     let _aaguid: [u8; 16] = take(rest)?;
     let length = usize::from(u16::from_be_bytes(take(rest)?));
     let (id, after_id) = rest.split_at_checked(length).filter(|_| (1..=MAX_ID_LENGTH).contains(&length))?;
     *rest = after_id;
     take_cbor(rest)?;
-    Some((id.to_vec(), after_id[..after_id.len() - rest.len()].to_vec()))
+    Some(NewCredential { id: id.to_vec(), public_key_cose: after_id[..after_id.len() - rest.len()].to_vec() })
 }
 
 fn decode_cbor(mut bytes: &[u8]) -> Option<Value> {

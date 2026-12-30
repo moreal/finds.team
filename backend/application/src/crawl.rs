@@ -165,15 +165,9 @@ pub struct CrawlSite {
 }
 
 enum Reservation {
-    /// Nothing to crawl: a replay, or a result that must not discard the transaction.
-    Answered(CrawlSiteResult),
-    /// Nothing was changed, so the pending command reservation is rolled back.
-    Rejected(CrawlSiteResult),
-    Started {
-        site: Box<CareerSite>,
-        run_id: CrawlRunId,
-        lease: CrawlLease,
-    },
+    CommitAnswer(CrawlSiteResult),
+    RollBack(CrawlSiteResult),
+    Started { site: Box<CareerSite>, run_id: CrawlRunId, lease: CrawlLease },
 }
 
 const OPERATION: &str = "crawl.trigger";
@@ -187,7 +181,7 @@ impl CrawlSite {
             Err(error) => return Ok(CrawlSiteResult::InfrastructureFailure(single_line(&error))),
         };
         match reservation {
-            Reservation::Answered(result) | Reservation::Rejected(result) => {
+            Reservation::CommitAnswer(result) | Reservation::RollBack(result) => {
                 if result == CrawlSiteResult::Forbidden {
                     self.record_denial(command).await?;
                 }
@@ -223,7 +217,7 @@ impl CrawlSite {
     async fn reserve(&self, command: &CrawlSiteCommand) -> Result<Reservation> {
         let mut tx = self.transactions.begin().await?;
         let reservation = self.reserve_in(&mut *tx, command).await?;
-        if !matches!(reservation, Reservation::Rejected(_)) {
+        if !matches!(reservation, Reservation::RollBack(_)) {
             tx.commit().await?;
         }
         Ok(reservation)
@@ -234,7 +228,7 @@ impl CrawlSite {
             CrawlTrigger::Scheduled => ("SYSTEM:crawl_scheduler".to_owned(), "SCHEDULED", CommandRetention::Ordinary),
             CrawlTrigger::Manual(principal) => {
                 if !authorize_administrator(tx, principal, &*self.clock).await? {
-                    return Ok(Reservation::Rejected(CrawlSiteResult::Forbidden));
+                    return Ok(Reservation::RollBack(CrawlSiteResult::Forbidden));
                 }
                 (principal.actor.user_id.0.to_string(), "MANUAL", CommandRetention::Audit)
             }
@@ -246,18 +240,18 @@ impl CrawlSite {
         match tx.reserve_command(&request).await? {
             CommandReservation::Reserved => {}
             CommandReservation::Conflict => {
-                return Ok(Reservation::Answered(CrawlSiteResult::IdempotencyConflict));
+                return Ok(Reservation::CommitAnswer(CrawlSiteResult::IdempotencyConflict));
             }
             CommandReservation::Replay(stored) => {
                 let ("TRIGGERED", CommandResourceId::Number(id)) = stored.resource_of(OPERATION, "crawl_run")? else {
                     return Err(Error::UnsupportedCommandResult);
                 };
-                return Ok(Reservation::Answered(CrawlSiteResult::Triggered(CrawlRunId::new(id)?)));
+                return Ok(Reservation::CommitAnswer(CrawlSiteResult::Triggered(CrawlRunId::new(id)?)));
             }
         }
 
         let Some(site) = tx.site(command.site_id).await? else {
-            return Ok(Reservation::Rejected(CrawlSiteResult::NotFound));
+            return Ok(Reservation::RollBack(CrawlSiteResult::NotFound));
         };
         let history = match command.trigger {
             CrawlTrigger::Scheduled => tx.latest_crawl_history(site.id).await?,
@@ -266,9 +260,9 @@ impl CrawlSite {
         match decide_crawl_eligibility(site.crawl_settings, history, &self.policy.retry, now) {
             CrawlEligibility::Due(_) => {}
             CrawlEligibility::NotDue { next_eligible_at } => {
-                return Ok(Reservation::Rejected(CrawlSiteResult::NotDue { next_eligible_at }));
+                return Ok(Reservation::RollBack(CrawlSiteResult::NotDue { next_eligible_at }));
             }
-            CrawlEligibility::Disabled => return Ok(Reservation::Rejected(CrawlSiteResult::Disabled)),
+            CrawlEligibility::Disabled => return Ok(Reservation::RollBack(CrawlSiteResult::Disabled)),
         }
 
         let lease = CrawlLease {
@@ -277,7 +271,7 @@ impl CrawlSite {
             expires_at: now.saturating_add(self.policy.lease_ttl),
         };
         if !tx.acquire_crawl_lease(site.id, &lease.owner, now, self.policy.lease_ttl).await? {
-            return Ok(Reservation::Rejected(CrawlSiteResult::Busy));
+            return Ok(Reservation::RollBack(CrawlSiteResult::Busy));
         }
         let run_id = tx.start_crawl(site.id, now).await?;
         if let CrawlTrigger::Manual(principal) = &command.trigger {

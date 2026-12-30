@@ -42,13 +42,11 @@ impl ApiError {
         Self { code: code.into(), message: message.into(), providers: Vec::new() }
     }
 
-    /// Uses the code's own words as the message.
     pub fn categorical(code: ErrorCode) -> Self {
         Self::new(code, code.name().to_lowercase().replace('_', " "))
     }
 }
 
-/// A refusal that is safe to show to the caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rejection {
     pub code: ErrorCode,

@@ -115,9 +115,7 @@ impl Internet {
         Ok(Self { config: config.clone(), tls })
     }
 
-    /// Each client can only ever connect to `addresses`, so it must not outlive the request they
-    /// were checked for.
-    fn client(&self, addresses: PublicAddresses) -> reqwest::Result<reqwest::Client> {
+    fn single_use_client(&self, addresses: PublicAddresses) -> reqwest::Result<reqwest::Client> {
         reqwest::Client::builder()
             .tls_backend_preconfigured(self.tls.clone())
             .dns_resolver(addresses)
@@ -138,7 +136,7 @@ impl Internet {
         accept: &'static str,
         addresses: PublicAddresses,
     ) -> reqwest::Result<Result<Response, WebFailure>> {
-        let mut response = self.client(addresses)?.get(url.as_str()).header(ACCEPT, accept).send().await?;
+        let mut response = self.single_use_client(addresses)?.get(url.as_str()).header(ACCEPT, accept).send().await?;
         let status = response.status().as_u16();
         if !(100..=599).contains(&status) {
             return Ok(Err(WebFailure::transport("HTTP status must be between 100 and 599")));
@@ -260,8 +258,6 @@ mod tests {
         requests: tokio::sync::mpsc::UnboundedReceiver<String>,
     }
 
-    /// Answers every connection on loopback as `jobs.example` with the response for its path. A
-    /// path without a response never gets one.
     async fn serve(responses: Vec<(&'static str, Vec<u8>)>) -> TlsServer {
         let certified = rcgen::generate_simple_self_signed(["jobs.example".to_owned()]).unwrap();
         let mut roots = RootCertStore::empty();

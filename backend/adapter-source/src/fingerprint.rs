@@ -36,7 +36,7 @@ async fn homepage_providers(fetcher: &Fetcher, host: &SiteHost) -> Result<Vec<So
         return Err("robots.txt denied homepage discovery".into());
     }
     let homepage = https_url(host, "");
-    let page = fetcher.web.get(&homepage, "text/html").await.map_err(|failure| failure.to_string())?;
+    let page = fetcher.web.get_within_host(&homepage, "text/html").await.map_err(|failure| failure.to_string())?;
     if !page.is_success() {
         return Err(format!("Homepage returned HTTP {}", page.status));
     }

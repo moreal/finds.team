@@ -14,7 +14,7 @@ const MAX_KEY_LENGTH: usize = 200;
 
 pub async fn crawl(fetcher: &Fetcher, site: &CareerSite) -> Result<Vec<RawPosting>, CrawlFailure> {
     let mut postings = Vec::new();
-    for url in sitemap::discover(fetcher, site.canonical_base_url.host()).await? {
+    for url in sitemap::discover_all_or_fail(fetcher, site.canonical_base_url.host()).await? {
         let Some(key) = posting_key(&url) else { continue };
         let page = fetcher.read_permitted(&url, "text/html").await?;
         if page.url.path() == "/invalid" {
@@ -32,7 +32,6 @@ fn posting_key(url: &SiteUrl) -> Option<&str> {
     (!key.is_empty() && key.bytes().all(valid)).then_some(key)
 }
 
-/// The posting on the page, or `None` when it is closed.
 fn parse(page: &str, url: &SiteUrl, key: &str) -> Result<Option<RawPosting>, &'static str> {
     if key.len() > MAX_KEY_LENGTH {
         return Err("Ninehire posting path is invalid");
@@ -79,7 +78,7 @@ fn parse(page: &str, url: &SiteUrl, key: &str) -> Result<Option<RawPosting>, &'s
 }
 
 fn parse_markup(document: &Html, url: &SiteUrl, key: &str) -> Result<RawPosting, &'static str> {
-    let first = |selector| html::select(document, selector).first().map(|element| html::text(*element));
+    let first = |selector| html::select(document, selector).first().map(|element| html::hashed_text(*element));
     let title = first("[data-testid='job-title' i]").unwrap_or_default();
     let description = first("[data-testid='job-description' i]").unwrap_or_default();
     if title.is_empty() || description.is_empty() {

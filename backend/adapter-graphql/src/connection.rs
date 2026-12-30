@@ -91,7 +91,6 @@ impl<T> Connection<T> {
     }
 }
 
-/// Reports invalid input in the connection's own `error`, so that other fields still resolve.
 pub async fn connection<T, N: Into<T>>(
     page: impl Future<Output = Result<ConnectionPage<N>>>,
 ) -> Resolved<Connection<T>> {

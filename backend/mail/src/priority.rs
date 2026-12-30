@@ -20,7 +20,7 @@ impl PriorityTransport {
 #[async_trait]
 impl MailTransport for PriorityTransport {
     fn provider(&self) -> MailProvider {
-        MailProvider::from_static("priority-pool")
+        MailProvider::unchecked_static("priority-pool")
     }
 
     async fn send(&self, message: &MailMessage, context: &DeliveryContext) -> DeliveryResult {

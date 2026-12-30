@@ -31,7 +31,7 @@ async fn lease(database: &Database, seconds: u64) -> Option<MailOutboxLease> {
 }
 
 fn provider() -> MailProvider {
-    MailProvider::from_static("smtp")
+    MailProvider::unchecked_static("smtp")
 }
 
 fn accepted() -> DeliveryResult {

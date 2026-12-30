@@ -1,5 +1,3 @@
-//! Mail providers in order of priority, with retries inside each and logs free of mail content.
-
 use std::sync::Arc;
 
 use adapter_notification::{DispatchMetrics, DispatchOutcome};

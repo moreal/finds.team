@@ -1,5 +1,3 @@
-//! Who is calling: the address behind trusted proxies and a signed device cookie.
-
 use std::net::{IpAddr, SocketAddr};
 
 use axum::http::HeaderMap;
@@ -13,7 +11,6 @@ use super::{cookie, header};
 
 const MAX_FORWARDED_LENGTH: usize = 2048;
 
-/// Follows `X-Forwarded-For` from the right for as long as each hop is a trusted proxy.
 pub fn client_address(peer: SocketAddr, headers: &HeaderMap, trusted: &[IpNet]) -> IpAddr {
     let peer = peer.ip().to_canonical();
     let is_trusted = |address: &IpAddr| trusted.iter().any(|network| network.contains(address));
@@ -33,7 +30,6 @@ const DEVICE_COOKIE: &str = "__Host-finds-device";
 const DEVICE_LIFETIME_SECONDS: i64 = 30 * 24 * 3600;
 const DEVICE_BINDING: &str = "http.device";
 
-/// The random ID of this browser and, when it has none yet, the cookie that stores it.
 pub fn device(
     headers: &HeaderMap,
     hashes: &dyn IdentityHashes,

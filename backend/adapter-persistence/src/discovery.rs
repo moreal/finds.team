@@ -12,7 +12,9 @@ use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use crate::crawl::career_site;
-use crate::pages::{Clause, PageQuery, after, canonical_id, canonical_time, connection, fetch, positive_id};
+use crate::pages::{
+    Clause, PageQuery, after, canonical_id, canonical_time, connection, fetch_from_one_snapshot, positive_id,
+};
 use crate::postings::{job_posting, posting_columns};
 use crate::timestamp::Timestamp;
 use crate::{Postgres, Stored, stored};
@@ -63,7 +65,6 @@ fn condition(filter: &Filter) -> Clause {
     }
 }
 
-/// Identifies a filter in cursor scopes, whatever the order of its operands.
 fn cursor_key(filter: &Filter) -> String {
     let group = |kind, filters: &[Filter]| {
         let mut keys: Vec<String> = filters.iter().map(cursor_key).collect();
@@ -99,7 +100,7 @@ fn posting_page(filter: Filter, request: &ConnectionRequest) -> Page<JobPosting>
     let after = after(request, &scope, |[time, id]: [String; 2]| Some((canonical_time(&time)?, canonical_id(&id)?)))?;
     Ok(PageQuery {
         from: Clause::new("job_postings j"),
-        join: "",
+        join_for_returned_rows: "",
         columns: posting_columns!(),
         condition: condition(&filter),
         after: after
@@ -116,7 +117,7 @@ fn site_page(condition: Clause, scope: String, request: &ConnectionRequest) -> P
     let after = after(request, &scope, positive_id)?;
     Ok(PageQuery {
         from: Clause::new("career_sites c"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "c.*",
         condition,
         after: after.map(|id| Clause::new("(c.id > ").integer(id).sql(")")),
@@ -151,7 +152,7 @@ fn related_page(skill: CanonicalSkill, request: &ConnectionRequest) -> Page<&'st
         .sql(" AND related.canonical_slug = ANY(")
         .texts(catalog)
         .sql(")) candidate"),
-        join: "",
+        join_for_returned_rows: "",
         columns: "candidate.slug",
         condition: Clause::new("true"),
         after: after.map(|slug| Clause::new("(candidate.slug > ").text(slug).sql(")")),
@@ -257,7 +258,7 @@ impl DiscoveryQueries for Postgres {
 
     async fn career_sites(&self, page: &ConnectionRequest) -> Result<PageResult<CareerSite>> {
         let page = site_page(Clause::new("true"), cursor_scope(&["sites", "id-asc"]), page);
-        let page = fetch(&self.pool, vec![page]).await?.pop();
+        let page = fetch_from_one_snapshot(&self.pool, vec![page]).await?.pop();
         Ok(stored(page, "Page is missing")?)
     }
 
@@ -279,21 +280,23 @@ impl DiscoveryQueries for Postgres {
 
     async fn posting_pages(&self, keys: &[(Filter, ConnectionRequest)]) -> Result<Vec<PageResult<JobPosting>>> {
         let pages = keys.iter().map(|(filter, page)| posting_page(filter.clone(), page)).collect();
-        Ok(fetch(&self.pool, pages).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, pages).await?)
     }
 
     async fn skill_companies(
         &self,
         keys: &[(CanonicalSkill, ConnectionRequest)],
     ) -> Result<Vec<PageResult<CareerSite>>> {
-        Ok(fetch(&self.pool, keys.iter().map(|(skill, page)| company_page(*skill, page)).collect()).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, keys.iter().map(|(skill, page)| company_page(*skill, page)).collect())
+            .await?)
     }
 
     async fn related_skills(
         &self,
         keys: &[(CanonicalSkill, ConnectionRequest)],
     ) -> Result<Vec<PageResult<&'static SkillDefinition>>> {
-        Ok(fetch(&self.pool, keys.iter().map(|(skill, page)| related_page(*skill, page)).collect()).await?)
+        Ok(fetch_from_one_snapshot(&self.pool, keys.iter().map(|(skill, page)| related_page(*skill, page)).collect())
+            .await?)
     }
 
     async fn requirement_counts(&self, skills: &[CanonicalSkill]) -> Result<Vec<SkillRequirementCounts>> {

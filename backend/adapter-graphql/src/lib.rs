@@ -1,5 +1,3 @@
-//! The public GraphQL API over the application's use cases and read ports.
-
 #![allow(non_snake_case)]
 
 #[macro_use]
@@ -71,7 +69,6 @@ struct Mutation;
 impl generated::resolvers::QueryResolver<RequestScope> for Query {}
 impl generated::resolvers::MutationResolver<RequestScope> for Mutation {}
 
-/// Batches live for one request, so results are never shared between callers.
 struct RequestScope {
     services: Services,
     principal: Option<SessionPrincipal>,

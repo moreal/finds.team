@@ -76,7 +76,7 @@ async fn a_stalled_submission_ends_at_the_deadline_without_fallback_and_the_next
     ];
     let delay = Duration::from_millis(10);
     let retry = RetryTransport::new(ExpiringTransport(smtp), RetryPolicy::new(3, delay, delay, 0.0).unwrap());
-    let fallback = Arc::new(RecordingTransport::new(MailProvider::from_static("fallback")));
+    let fallback = Arc::new(RecordingTransport::new(MailProvider::unchecked_static("fallback")));
     let metrics = Arc::new(RecordedMetrics::default());
     let dispatcher = OutboxDispatcher {
         outbox: outbox.clone(),
@@ -109,7 +109,7 @@ async fn a_stalled_submission_ends_at_the_deadline_without_fallback_and_the_next
     assert_eq!(metrics.outcomes(), [DispatchOutcome::Indeterminate, DispatchOutcome::Accepted]);
     let attempts = outbox.attempts();
     assert_eq!(attempts.iter().map(|attempt| attempt.id).collect::<Vec<_>>(), ids);
-    let provider = MailProvider::from_static("priority-pool");
+    let provider = MailProvider::unchecked_static("priority-pool");
     assert_eq!(attempts[0].result, DeliveryResult::Indeterminate { provider, failure: MailFailure::Timeout });
     assert!(matches!(attempts[1].result, DeliveryResult::Accepted { .. }));
     assert!(fallback.messages().is_empty());

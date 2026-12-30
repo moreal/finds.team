@@ -1,5 +1,3 @@
-//! PostgreSQL implementations of the application's ports.
-
 mod accounts;
 mod crawl;
 mod crypto;
@@ -25,7 +23,6 @@ pub use crypto::AesGcmMailPayloadCrypto;
 pub use migrations::{MigrationError, migrate, migrate_to};
 pub use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
-/// Implements every persistence port over one connection pool.
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -42,7 +39,6 @@ impl Postgres {
     }
 }
 
-/// A failure inside this adapter, before it is reduced to what may leave it.
 #[derive(Debug)]
 enum StoreError {
     Sql(sqlx::Error),

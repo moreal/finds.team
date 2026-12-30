@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecoverRouteImport } from './routes/recover'
+import { Route as _devUiRouteImport } from './routes/__dev/ui'
 import { Route as AccountSecurityRouteImport } from './routes/account/security'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
@@ -41,6 +42,11 @@ const LoginRoute = LoginRouteImport.update({
 const RecoverRoute = RecoverRouteImport.update({
   id: '/recover',
   path: '/recover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const _devUiRoute = _devUiRouteImport.update({
+  id: '/__dev/ui',
+  path: '/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountSecurityRoute = AccountSecurityRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
+  '/ui': typeof _devUiRoute
   '/account/security': typeof AccountSecurityRoute
   '/admin/audit': typeof AdminAuditRoute
   '/companies/$slug': typeof CompaniesSlugRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
+  '/ui': typeof _devUiRoute
   '/account/security': typeof AccountSecurityRoute
   '/admin/audit': typeof AdminAuditRoute
   '/companies/$slug': typeof CompaniesSlugRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
+  '/__dev/ui': typeof _devUiRoute
   '/account/security': typeof AccountSecurityRoute
   '/admin/audit': typeof AdminAuditRoute
   '/companies/$slug': typeof CompaniesSlugRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/recover'
+    | '/ui'
     | '/account/security'
     | '/admin/audit'
     | '/companies/$slug'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/recover'
+    | '/ui'
     | '/account/security'
     | '/admin/audit'
     | '/companies/$slug'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/recover'
+    | '/__dev/ui'
     | '/account/security'
     | '/admin/audit'
     | '/companies/$slug'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   RecoverRoute: typeof RecoverRoute
+  _devUiRoute: typeof _devUiRoute
   AccountSecurityRoute: typeof AccountSecurityRoute
   AdminAuditRoute: typeof AdminAuditRoute
   CompaniesSlugRoute: typeof CompaniesSlugRoute
@@ -227,6 +240,13 @@ declare module '@tanstack/solid-router' {
       path: '/recover'
       fullPath: '/recover'
       preLoaderRoute: typeof RecoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/__dev/ui': {
+      id: '/__dev/ui'
+      path: '/ui'
+      fullPath: '/ui'
+      preLoaderRoute: typeof _devUiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/security': {
@@ -300,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   RecoverRoute: RecoverRoute,
+  _devUiRoute: _devUiRoute,
   AccountSecurityRoute: AccountSecurityRoute,
   AdminAuditRoute: AdminAuditRoute,
   CompaniesSlugRoute: CompaniesSlugRoute,

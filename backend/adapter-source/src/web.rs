@@ -79,8 +79,7 @@ impl Web {
         }
     }
 
-    /// Follows redirects within the URL's own host only.
-    pub async fn get(&self, url: &SiteUrl, accept: &'static str) -> Result<Page, WebFailure> {
+    pub async fn get_within_host(&self, url: &SiteUrl, accept: &'static str) -> Result<Page, WebFailure> {
         let mut current = url.clone();
         let mut redirects = 0;
         loop {
@@ -95,7 +94,7 @@ impl Web {
             if redirects == self.maximum_redirects {
                 return Err(WebFailure::TooManyRedirects);
             }
-            current = resolve_reference(&current, &location).ok_or(WebFailure::UnsafeRedirect)?;
+            current = resolve_rfc2396_reference(&current, &location).ok_or(WebFailure::UnsafeRedirect)?;
             redirects += 1;
         }
     }
@@ -131,9 +130,7 @@ impl<T: Default> PerHost<T> {
     }
 }
 
-/// Resolves by RFC 2396: an empty reference path means the base's directory, and dot segments
-/// above the root are kept.
-fn resolve_reference(base: &SiteUrl, reference: &str) -> Option<SiteUrl> {
+fn resolve_rfc2396_reference(base: &SiteUrl, reference: &str) -> Option<SiteUrl> {
     let hierarchy_end = reference.find(['/', '?', '#']).unwrap_or(reference.len());
     let absolute = if reference[..hierarchy_end].contains(':') {
         reference.to_owned()
@@ -173,7 +170,9 @@ mod tests {
     async fn redirects_stay_on_the_original_host_and_within_the_limit() {
         let script =
             Script::new([("https://jobs.example/start", redirect("/next")), ("https://jobs.example/next", ok("채용"))]);
-        let page = web(&script, SourceConfig::default()).get(&url("https://jobs.example/start"), "text/html").await;
+        let page = web(&script, SourceConfig::default())
+            .get_within_host(&url("https://jobs.example/start"), "text/html")
+            .await;
         let page = page.unwrap();
         assert_eq!((page.text().as_ref(), page.url.as_str()), ("채용", "https://jobs.example/next"));
         script.assert_finished();
@@ -189,7 +188,7 @@ mod tests {
             let response = Response { status: 302, location: location.map(Into::into), body: Vec::new() };
             let script = Script::new([("https://jobs.example/start", Ok(response))]);
             let web = web(&script, SourceConfig::default());
-            assert_eq!(web.get(&url("https://jobs.example/start"), "text/html").await.err(), Some(failure));
+            assert_eq!(web.get_within_host(&url("https://jobs.example/start"), "text/html").await.err(), Some(failure));
             script.assert_finished();
         }
 
@@ -199,7 +198,7 @@ mod tests {
             ("https://jobs.example/2", redirect("/3")),
         ]);
         let web = web(&script, SourceConfig { maximum_redirects: 2, ..SourceConfig::default() });
-        let failure = web.get(&url("https://jobs.example/0"), "text/html").await.err();
+        let failure = web.get_within_host(&url("https://jobs.example/0"), "text/html").await.err();
         assert_eq!(failure, Some(WebFailure::TooManyRedirects));
         script.assert_finished();
     }
@@ -221,11 +220,11 @@ mod tests {
             ("https://jobs.example/a/b?q=1", "//other.example/x", "https://other.example/x"),
             ("https://jobs.example/a/b?q=1", "HTTPS://JOBS.example/z", "https://jobs.example/z"),
         ] {
-            let resolved = resolve_reference(&url(base), reference);
+            let resolved = resolve_rfc2396_reference(&url(base), reference);
             assert_eq!(resolved, Some(url(expected)), "{base} + {reference}");
         }
         for reference in ["#fragment", "https:next", "mailto:jobs@jobs.example", "//", "/%zz"] {
-            assert_eq!(resolve_reference(&url("https://jobs.example/a"), reference), None, "{reference}");
+            assert_eq!(resolve_rfc2396_reference(&url("https://jobs.example/a"), reference), None, "{reference}");
         }
     }
 
@@ -241,7 +240,8 @@ mod tests {
             (Err("dns\nsecret".to_owned()), "DNS resolution failed for jobs.example: dns secret"),
         ] {
             let script = Script::resolving(addresses);
-            let failure = web(&script, SourceConfig::default()).get(&target, "text/html").await.err().unwrap();
+            let failure =
+                web(&script, SourceConfig::default()).get_within_host(&target, "text/html").await.err().unwrap();
             assert_eq!(failure.to_string(), message);
             assert!(script.requests().is_empty());
         }
@@ -259,7 +259,11 @@ mod tests {
         let web = web(&script, SourceConfig::default());
         let started = Instant::now();
         let (a, b, c) = (url("https://jobs.example/a"), url("https://api.example/b"), url("https://jobs.example/c"));
-        let (a, b, c) = tokio::join!(web.get(&a, "text/html"), web.get(&b, "text/html"), web.get(&c, "text/html"));
+        let (a, b, c) = tokio::join!(
+            web.get_within_host(&a, "text/html"),
+            web.get_within_host(&b, "text/html"),
+            web.get_within_host(&c, "text/html")
+        );
         assert!(a.is_ok() && b.is_ok() && c.is_ok());
         let starts: Vec<_> = script.requests().iter().map(|request| request.at - started).collect();
         assert_eq!(starts, [Duration::ZERO, Duration::ZERO, spacing]);
@@ -272,9 +276,9 @@ mod tests {
         let web = web(&script, SourceConfig::default());
         let started = Instant::now();
         let cancelled = url("https://jobs.example/a");
-        let cancelled = tokio::time::timeout(Duration::from_secs(1), web.get(&cancelled, "text/html"));
+        let cancelled = tokio::time::timeout(Duration::from_secs(1), web.get_within_host(&cancelled, "text/html"));
         let next = url("https://jobs.example/b");
-        let (cancelled, next) = tokio::join!(cancelled, web.get(&next, "text/html"));
+        let (cancelled, next) = tokio::join!(cancelled, web.get_within_host(&next, "text/html"));
         assert!(cancelled.is_err() && next.is_ok());
         assert_eq!(script.requests()[1].at - started, Duration::from_secs(1));
     }
@@ -282,7 +286,8 @@ mod tests {
     #[tokio::test]
     async fn transport_failures_are_reported_on_one_line() {
         let script = Script::new([("https://jobs.example", Err(WebFailure::transport("\nsocket\r\nsecret\n")))]);
-        let failure = web(&script, SourceConfig::default()).get(&url("https://jobs.example"), "text/html").await;
+        let failure =
+            web(&script, SourceConfig::default()).get_within_host(&url("https://jobs.example"), "text/html").await;
         assert_eq!(failure.err().unwrap().to_string(), "socket secret");
     }
 }

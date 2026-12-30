@@ -124,7 +124,7 @@ impl SmtpTransport {
 #[async_trait]
 impl MailTransport for SmtpTransport {
     fn provider(&self) -> MailProvider {
-        MailProvider::from_static("smtp")
+        MailProvider::unchecked_static("smtp")
     }
 
     async fn send(&self, message: &MailMessage, _: &DeliveryContext) -> DeliveryResult {

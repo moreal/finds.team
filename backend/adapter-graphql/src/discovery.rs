@@ -16,8 +16,7 @@ use crate::scalars::DateTime;
 use crate::sites::{CareerSite, career_site};
 use crate::{Query, RequestScope};
 
-/// Public node identities by position, starting at 1. Append only, even when a skill is retired.
-const SKILL_NODES: [&str; 41] = [
+const APPEND_ONLY_SKILL_NODES: [&str; 41] = [
     "kotlin",
     "java",
     "spring",
@@ -79,7 +78,7 @@ impl From<&'static SkillDefinition> for Skill {
 }
 
 fn skill_node(slug: &str) -> Result<NodeId> {
-    let index = SKILL_NODES.iter().position(|known| *known == slug);
+    let index = APPEND_ONLY_SKILL_NODES.iter().position(|known| *known == slug);
     let index = index.ok_or_else(|| internal("Skill lacks a stable node identity"))?;
     Ok(NodeId::Skill(u32::try_from(index + 1).map_err(internal)?))
 }
@@ -90,7 +89,7 @@ impl Skill {
     }
 
     fn by_node(id: u32) -> Result<Self> {
-        let slug = SKILL_NODES.get(id as usize - 1).ok_or(Rejection::NODE_UNAVAILABLE)?;
+        let slug = APPEND_ONLY_SKILL_NODES.get(id as usize - 1).ok_or(Rejection::NODE_UNAVAILABLE)?;
         Self::by_slug(slug)
     }
 
@@ -389,7 +388,12 @@ mod tests {
     #[test]
     fn every_catalogued_skill_keeps_its_published_node_id() {
         for skill in SkillTaxonomy::v1().skills() {
-            assert_eq!(SKILL_NODES.iter().filter(|slug| **slug == skill.slug()).count(), 1, "{}", skill.slug());
+            assert_eq!(
+                APPEND_ONLY_SKILL_NODES.iter().filter(|slug| **slug == skill.slug()).count(),
+                1,
+                "{}",
+                skill.slug()
+            );
         }
         for (id, slug) in [(1, "kotlin"), (8, "solidjs"), (14, "rust"), (28, "aws"), (41, "tensorflow")] {
             assert_eq!(Skill::by_node(id).unwrap().slug, slug);

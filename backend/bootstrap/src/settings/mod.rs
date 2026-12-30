@@ -1,5 +1,3 @@
-//! Typed settings, completely validated before anything is opened.
-
 mod mail;
 mod properties;
 mod security;
@@ -36,7 +34,6 @@ pub struct CrawlSchedule {
     pub default_site_settings: CrawlSettings,
 }
 
-/// `SPRING_PROFILES_ACTIVE` keeps its name so existing deployments start unchanged.
 struct Profiles<'a>(Vec<&'a str>);
 
 impl Profiles<'_> {
@@ -44,12 +41,11 @@ impl Profiles<'_> {
         self.0.iter().any(|profile| matches!(*profile, "prod" | "production"))
     }
 
-    /// Whether every profile is a local one, so an unknown profile never relaxes security.
-    fn is_local(&self) -> bool {
+    fn are_all_local(&self) -> bool {
         !self.0.is_empty() && self.0.iter().all(|profile| matches!(*profile, "dev" | "test"))
     }
 
-    fn is_development(&self) -> bool {
+    fn include_development(&self) -> bool {
         !self.is_production() && self.0.iter().any(|profile| matches!(*profile, "dev" | "test"))
     }
 }

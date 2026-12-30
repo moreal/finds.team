@@ -31,9 +31,9 @@ pub struct SecuritySettings {
 impl SecuritySettings {
     pub(super) fn load(properties: &Properties, profiles: &Profiles<'_>) -> Result<Self, SettingsError> {
         Ok(Self {
-            relying_party: relying_party(properties, profiles.is_local())?,
+            relying_party: relying_party(properties, profiles.are_all_local())?,
             administrators: administrators(properties)?,
-            hashes: hashes(properties, profiles.is_local())?,
+            hashes: hashes(properties, profiles.are_all_local())?,
             trusted_proxies: trusted_proxies(properties)?,
             cleanup_interval: properties.interval("finds.security.cleanup-interval", MINUTE)?,
             rate_cleanup_interval: properties.interval("finds.security.rate-cleanup-interval", 10 * SECOND)?,
@@ -67,7 +67,6 @@ fn is_host_name(value: &str) -> bool {
         })
 }
 
-/// The origin as a browser reports it, without the default port.
 fn serialized_origin(value: &str, rp_id: &str) -> Option<String> {
     let authority = value.strip_prefix("https://")?;
     let (host, port) = authority.split_once(':').unwrap_or((authority, "443"));

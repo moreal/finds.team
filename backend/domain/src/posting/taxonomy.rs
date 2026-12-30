@@ -11,8 +11,7 @@ pub struct SkillDefinition {
     slug: String,
     display_name: String,
     aliases: Vec<String>,
-    /// Longest alias first, so the most specific spelling is kept as evidence.
-    patterns: Vec<(String, Regex)>,
+    patterns_longest_first: Vec<(String, Regex)>,
 }
 
 impl SkillDefinition {
@@ -20,14 +19,14 @@ impl SkillDefinition {
         let display_name = aliases.first().cloned().ok_or(Invalid("Malformed taxonomy entry"))?;
         let mut ordered = aliases.clone();
         ordered.sort_by_key(|alias| std::cmp::Reverse(utf16_len(alias)));
-        let patterns = ordered
+        let patterns_longest_first = ordered
             .into_iter()
             .map(|alias| {
                 let pattern = Regex::new(&format!("(?i){}", regex::escape(&alias)));
                 pattern.map(|pattern| (alias, pattern)).map_err(|_| Invalid("Malformed taxonomy entry"))
             })
             .collect::<Result<_, _>>()?;
-        Ok(Self { slug, display_name, aliases, patterns })
+        Ok(Self { slug, display_name, aliases, patterns_longest_first })
     }
 
     pub fn slug(&self) -> &str {
@@ -42,12 +41,11 @@ impl SkillDefinition {
         &self.aliases
     }
 
-    pub(super) fn patterns(&self) -> &[(String, Regex)] {
-        &self.patterns
+    pub(super) fn patterns_longest_first(&self) -> &[(String, Regex)] {
+        &self.patterns_longest_first
     }
 }
 
-/// An immutable catalog snapshot. Loading accepts catalog text; classification never does I/O.
 #[derive(Debug)]
 pub struct SkillTaxonomy {
     version: i32,

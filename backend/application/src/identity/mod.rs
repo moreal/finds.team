@@ -91,7 +91,6 @@ enum Reservation {
     Conflict,
 }
 
-/// Locks an existing account until the transaction ends.
 async fn lock_account(tx: &mut dyn Transaction, id: UserId) -> Result<Option<User>> {
     match tx.user(id).await? {
         Some(user) => tx.lock_user(user.email()).await,
@@ -99,7 +98,6 @@ async fn lock_account(tx: &mut dyn Transaction, id: UserId) -> Result<Option<Use
     }
 }
 
-/// Whether the principal's stored account and session still authorize it.
 async fn is_authorized(
     tx: &mut dyn Transaction,
     principal: &SessionPrincipal,
@@ -118,7 +116,6 @@ async fn is_authorized(
     }))
 }
 
-/// Locks the account and requires recent authentication by a current administrator.
 pub(crate) async fn authorize_administrator(
     tx: &mut dyn Transaction,
     principal: &SessionPrincipal,
@@ -139,7 +136,6 @@ fn passkey_label(label: &str) -> Option<String> {
     ((1..=80).contains(&utf16_len(trimmed)) && !label.contains(char::is_control)).then(|| trimmed.to_owned())
 }
 
-/// Every persisted field; the fingerprint must change when any of them does.
 fn material_semantics(material: &PasskeyMaterial) -> Semantics {
     Semantics::fields([
         ("id", material.id().as_str().into()),
@@ -170,8 +166,6 @@ async fn reserve(
 }
 
 impl Identity {
-    /// Queues a code unless the address is ineligible or cooling down. Callers always get the same
-    /// answer, so the response cannot reveal whether an account exists.
     async fn request_code(
         &self,
         email: &EmailAddress,
@@ -242,7 +236,6 @@ impl Identity {
         tx.commit().await
     }
 
-    /// Loads the restricted session a verified registration is bound to and locks its account.
     async fn restricted_ceremony(
         &self,
         tx: &mut dyn Transaction,
@@ -288,7 +281,6 @@ impl Identity {
         Ok(session)
     }
 
-    /// A change the actor made to its own account.
     fn own_change(
         &self,
         actor: UserActor,

@@ -43,6 +43,12 @@ pub struct RegisterCareerSite {
 
 const OPERATION: &str = "career_site.register";
 
+impl RegisterCareerSiteResult {
+    fn completes_the_command(&self) -> bool {
+        matches!(self, Self::Registered(_) | Self::AlreadyRegistered(_) | Self::IdempotencyConflict)
+    }
+}
+
 impl RegisterCareerSite {
     pub async fn execute(&self, command: &RegisterCareerSiteCommand) -> Result<RegisterCareerSiteResult> {
         let result = self.register(command).await?;
@@ -85,9 +91,7 @@ impl RegisterCareerSite {
 
         let mut tx = self.transactions.begin().await?;
         let result = self.record(&mut *tx, command, url, discovery).await?;
-        use RegisterCareerSiteResult::*;
-        // Without a business effect the pending reservation is rolled back, so discovery can be retried.
-        if matches!(result, Registered(_) | AlreadyRegistered(_) | IdempotencyConflict) {
+        if result.completes_the_command() {
             tx.commit().await?;
         }
         Ok(result)

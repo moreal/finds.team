@@ -8,7 +8,6 @@ use crate::Stored;
 
 const POSTGRES_EPOCH_SECONDS: i64 = 946_684_800;
 
-/// A `timestamptz` over PostgreSQL's whole range at its own microsecond precision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Timestamp(pub Instant);
 

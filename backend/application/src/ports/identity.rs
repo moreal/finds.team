@@ -248,7 +248,6 @@ pub struct CredentialUse {
     pub used_at: Instant,
 }
 
-/// A normal Passkey-authenticated session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserSession {
     pub id: UserSessionId,

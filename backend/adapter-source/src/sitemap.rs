@@ -16,9 +16,7 @@ enum Sitemap {
     Index(Vec<String>),
 }
 
-/// Every distinct URL of `host` listed by its sitemaps, in document order. A sitemap that cannot be
-/// read fails the whole discovery, because a partial list would close live postings.
-pub async fn discover(fetcher: &Fetcher, host: &SiteHost) -> Result<Vec<SiteUrl>, CrawlFailure> {
+pub async fn discover_all_or_fail(fetcher: &Fetcher, host: &SiteHost) -> Result<Vec<SiteUrl>, CrawlFailure> {
     let config = &fetcher.config;
     let robots = fetcher.robots(host).await?;
     let mut roots = robots.sitemaps(host);
@@ -77,8 +75,11 @@ async fn read(fetcher: &Fetcher, url: &SiteUrl) -> Result<Vec<u8>, CrawlFailure>
         return Err(CrawlFailure::new(CrawlFailureCode::RobotsDenied, message));
     }
     let fetch_failed = |message: String| CrawlFailure::new(CrawlFailureCode::SourceFetchFailed, message);
-    let page =
-        fetcher.web.get(url, "application/xml,text/xml").await.map_err(|failure| fetch_failed(failure.to_string()))?;
+    let page = fetcher
+        .web
+        .get_within_host(url, "application/xml,text/xml")
+        .await
+        .map_err(|failure| fetch_failed(failure.to_string()))?;
     if !page.is_success() {
         return Err(fetch_failed(format!("Sitemap returned HTTP {}", page.status)));
     }
@@ -208,7 +209,7 @@ mod tests {
 
     async fn discovered(config: SourceConfig, responses: Vec<(&str, Scripted)>) -> Result<Vec<SiteUrl>, CrawlFailure> {
         let script = Script::new(responses);
-        let result = discover(&Fetcher::new(script.clone(), config), &host("jobs.example")).await;
+        let result = discover_all_or_fail(&Fetcher::new(script.clone(), config), &host("jobs.example")).await;
         script.assert_finished();
         result
     }

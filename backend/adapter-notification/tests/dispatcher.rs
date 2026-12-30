@@ -25,7 +25,7 @@ fn at(seconds: i64) -> Instant {
 }
 
 fn provider() -> MailProvider {
-    MailProvider::from_static("scripted")
+    MailProvider::unchecked_static("scripted")
 }
 
 fn accepted() -> DeliveryResult {
@@ -213,7 +213,7 @@ async fn a_recovered_lease_is_held_without_decrypting_or_sending() {
     fixture.clock.set(at(2));
     assert_eq!(fixture.steered(None).dispatch().await.unwrap(), 1);
     assert!(fixture.sent().is_empty());
-    let provider = MailProvider::from_static("outbox-recovery");
+    let provider = MailProvider::unchecked_static("outbox-recovery");
     assert_eq!(fixture.results(), [DeliveryResult::Indeterminate { provider, failure: MailFailure::Unknown }]);
     assert_eq!(fixture.metrics.outcomes(), [DispatchOutcome::Indeterminate]);
 }
@@ -224,7 +224,7 @@ async fn an_unreadable_payload_fails_permanently_without_sending() {
     fixture.enqueue().await;
     assert_eq!(fixture.steered(None).dispatch().await.unwrap(), 1);
     assert!(fixture.sent().is_empty());
-    let provider = MailProvider::from_static("outbox-payload");
+    let provider = MailProvider::unchecked_static("outbox-payload");
     let expected = DeliveryResult::Rejected { provider, failure: MailFailure::InvalidMessage, retryable: false };
     assert_eq!(fixture.results(), [expected]);
     assert_eq!(fixture.metrics.outcomes(), [DispatchOutcome::Failed]);
@@ -332,7 +332,7 @@ async fn expiry_during_provider_retries_suppresses_the_fallback() {
     });
     let hour = Duration::from_secs(3600);
     let retry = RetryTransport::new(ExpiringTransport(first), RetryPolicy::new(3, hour, hour, 0.0).unwrap());
-    let fallback = Arc::new(RecordingTransport::new(MailProvider::from_static("fallback")));
+    let fallback = Arc::new(RecordingTransport::new(MailProvider::unchecked_static("fallback")));
     let second = ExpiringTransport(fallback.clone());
     let pool = PriorityTransport::new(vec![(100, Box::new(retry)), (50, Box::new(second))]).unwrap();
     fixture.dispatcher(pool).dispatch().await.unwrap();

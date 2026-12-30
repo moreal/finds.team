@@ -88,7 +88,7 @@ struct Fixture {
     store: InMemoryStore,
     clock: Arc<ManualClock>,
     random: Arc<PredictableRandom>,
-    hashes: Arc<PublicKeyHashes>,
+    hashes: Arc<FixedKeyHashes>,
     notifier: Arc<InMemoryNotifier>,
     identity: Arc<Identity>,
 }
@@ -102,7 +102,7 @@ impl Fixture {
         let store = InMemoryStore::default();
         let clock = Arc::new(ManualClock::new(start()));
         let random = Arc::new(PredictableRandom::default());
-        let hashes = Arc::new(PublicKeyHashes::default());
+        let hashes = Arc::new(FixedKeyHashes::default());
         let notifier = Arc::new(InMemoryNotifier::default());
         let identity = Arc::new(Identity {
             transactions: Arc::new(store.clone()),
@@ -115,7 +115,6 @@ impl Fixture {
         Self { store, clock, random, hashes, notifier, identity }
     }
 
-    /// An active account with two Passkeys, two sessions and a saved recovery code.
     async fn active() -> Self {
         let f = Self::new();
         let hash = f.hashes.hash(IdentityHashPurpose::RecoveryCode, &USER.0.to_string(), &saved_code());

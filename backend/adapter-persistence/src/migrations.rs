@@ -30,7 +30,6 @@ const MIGRATIONS: &[Migration] = migrations![
     9 => "V9__passkey_management_identity.sql",
 ];
 
-/// Any constant shared by every instance serves; it only has to differ from other lock users.
 const MIGRATION_LOCK: i64 = 0x6669_6e64_732e_6d67;
 
 #[derive(Debug)]
@@ -63,7 +62,6 @@ pub async fn migrate(connection: &mut PgConnection) -> Result<usize, MigrationEr
     migrate_to(connection, i32::MAX).await
 }
 
-/// [`migrate`], but only up to a schema version.
 pub async fn migrate_to(connection: &mut PgConnection, target: i32) -> Result<usize, MigrationError> {
     sqlx::query("SELECT pg_advisory_lock($1)").bind(MIGRATION_LOCK).execute(&mut *connection).await?;
     let result = apply_pending(connection, target).await;
@@ -101,7 +99,6 @@ async fn apply_pending(connection: &mut PgConnection, target: i32) -> Result<usi
     Ok(count)
 }
 
-/// The highest applied version, after checking that every applied migration is the bundled one.
 async fn applied_version(connection: &mut PgConnection) -> Result<i32, MigrationError> {
     let rows = sqlx::query(
         "SELECT version, type, checksum, success FROM flyway_schema_history

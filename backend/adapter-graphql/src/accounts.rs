@@ -139,7 +139,6 @@ resolve_by_cloning! {
     RotateRecoveryCodePayload { error: Option<ApiError> }
 }
 
-/// The signed-in caller, provided it is still the account the client was showing.
 fn authorize<'a>(
     scope: &'a RequestScope,
     expected_user_id: &Id,
@@ -161,9 +160,10 @@ async fn owned_credential(scope: &RequestScope, owner: UserId, passkey: Uuid) ->
     Ok(credential.ok_or(Rejection::NODE_UNAVAILABLE)?)
 }
 
-/// Splits the outcome of an account command from its rejection. The denial is recorded after the
-/// command's transaction has ended, and failing to record it fails the request.
-async fn settle<T>(scope: &RequestScope, result: Result<T>) -> Result<std::result::Result<T, ApiError>> {
+async fn split_and_record_denial<T>(
+    scope: &RequestScope,
+    result: Result<T>,
+) -> Result<std::result::Result<T, ApiError>> {
     match result {
         Ok(outcome) => Ok(Ok(outcome)),
         Err(Failure::Rejected(Rejection { code, .. })) => {
@@ -198,7 +198,7 @@ async fn change_payload(
     client_mutation_id: GraphQLInput<String>,
 ) -> Resolved<SecurityChangePayload> {
     let result = change.await.and_then(|change| change_outcome(change.map_err(internal)?));
-    let (outcome, error) = match settle(scope, result).await? {
+    let (outcome, error) = match split_and_record_denial(scope, result).await? {
         Ok(outcome) => (outcome, None),
         Err(error) => (SecurityChangeOutcome::REJECTED, Some(error)),
     };
@@ -263,7 +263,7 @@ impl Resolver<fields::Mutation::rotateRecoveryCode, RequestScope> for Mutation {
                 }
             }
         };
-        let (outcome, code, error) = match settle(scope, rotated.await).await? {
+        let (outcome, code, error) = match split_and_record_denial(scope, rotated.await).await? {
             Ok((outcome, code)) => (outcome, code, None),
             Err(error) => (SecurityChangeOutcome::REJECTED, None, Some(error)),
         };

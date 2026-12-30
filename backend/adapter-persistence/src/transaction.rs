@@ -22,10 +22,8 @@ use uuid::Uuid;
 use crate::timestamp::Timestamp;
 use crate::{Postgres, StoreError, Stored, crawl, ensure, outbox, stored};
 
-/// The statements of one unit of work, on its own connection.
 pub(crate) struct Work {
     pub(crate) sql: sqlx::Transaction<'static, sqlx::Postgres>,
-    /// Normalized addresses whose advisory lock this transaction holds.
     pub(crate) locked: HashSet<String>,
     reserved: HashSet<CommandRequestKey>,
     mail_crypto: Arc<dyn MailPayloadCrypto>,
@@ -33,8 +31,7 @@ pub(crate) struct Work {
 
 struct PostgresTransaction {
     work: Work,
-    /// Set while an operation runs, so a failed or cancelled one leaves the transaction unusable.
-    interrupted: bool,
+    operation_unfinished: bool,
 }
 
 #[async_trait]
@@ -43,7 +40,7 @@ impl Transactions for Postgres {
         let sql = self.pool.begin().await.map_err(StoreError::from)?;
         let work =
             Work { sql, locked: HashSet::new(), reserved: HashSet::new(), mail_crypto: self.mail_crypto.clone() };
-        Ok(Box::new(PostgresTransaction { work, interrupted: false }))
+        Ok(Box::new(PostgresTransaction { work, operation_unfinished: false }))
     }
 }
 
@@ -52,16 +49,16 @@ macro_rules! transaction {
         #[async_trait]
         impl Transaction for PostgresTransaction {
             async fn commit(self: Box<Self>) -> Result<()> {
-                ensure(!self.interrupted, "Transaction has failed")?;
+                ensure(!self.operation_unfinished, "Transaction has failed")?;
                 ensure(self.work.reserved.is_empty(), "Uncompleted command reservation")?;
                 Ok(self.work.sql.commit().await.map_err(StoreError::from)?)
             }
 
             $(async fn $name(&mut self, $($argument: $type),*) -> Result<$result> {
-                ensure(!self.interrupted, "Transaction has failed")?;
-                self.interrupted = true;
+                ensure(!self.operation_unfinished, "Transaction has failed")?;
+                self.operation_unfinished = true;
                 let result = self.work.$name($($argument),*).await?;
-                self.interrupted = false;
+                self.operation_unfinished = false;
                 Ok(result)
             })*
         }
@@ -108,15 +105,13 @@ transaction! {
     purge_challenges(now: Instant, limit: u32) -> u64;
 }
 
-const RESERVATION_ATTEMPTS: usize = 3;
+const ATTEMPTS_DESPITE_CONCURRENT_RETENTION: usize = 3;
 
 impl Work {
     async fn reserve_command(&mut self, request: &CommandRequest) -> Stored<CommandReservation> {
         let key = &request.key;
         ensure(!self.reserved.contains(key), "Command already reserved in this transaction")?;
-        // Retention can delete the conflicting row between the two statements, in which case the
-        // key has to be arbitrated again.
-        for _ in 0..RESERVATION_ATTEMPTS {
+        for _ in 0..ATTEMPTS_DESPITE_CONCURRENT_RETENTION {
             let inserted = sqlx::query(
                 "INSERT INTO command_requests
                    (scope, operation, idempotency_key, request_hash, created_at, retention, expires_at)

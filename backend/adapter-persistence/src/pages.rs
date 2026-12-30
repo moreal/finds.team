@@ -16,7 +16,6 @@ enum Part {
     Time(Timestamp),
 }
 
-/// Static SQL with bound values, reusable in several places of one statement.
 #[derive(Clone)]
 pub(crate) struct Clause(Vec<Part>);
 
@@ -70,14 +69,11 @@ impl Clause {
     }
 }
 
-/// One keyset page of one collection.
 pub(crate) struct PageQuery<T> {
     pub from: Clause,
-    /// Joined for the returned rows only, not for counting.
-    pub join: &'static str,
+    pub join_for_returned_rows: &'static str,
     pub columns: &'static str,
     pub condition: Clause,
-    /// The rows behind the requested cursor.
     pub after: Option<Clause>,
     pub order: &'static str,
     pub first: u32,
@@ -86,9 +82,7 @@ pub(crate) struct PageQuery<T> {
     pub position: fn(&T) -> Vec<String>,
 }
 
-/// Runs every valid page in one statement, so that each page, its count and the existence of
-/// neighbouring pages come from one snapshot, and a batch costs one round trip.
-pub(crate) async fn fetch<T>(
+pub(crate) async fn fetch_from_one_snapshot<T>(
     pool: &PgPool,
     pages: Vec<Result<PageQuery<T>, ConnectionError>>,
 ) -> Stored<Vec<PageResult<T>>> {
@@ -139,7 +133,7 @@ fn push_page<T>(query: &mut QueryBuilder<sqlx::Postgres>, index: usize, page: &P
     query.push(" AS page_previous) t LEFT JOIN LATERAL (SELECT row_number() OVER (ORDER BY ");
     query.push(page.order).push(") AS page_position, ").push(page.columns).push(" FROM ");
     page.from.push_to(query);
-    query.push(page.join).push(" WHERE ");
+    query.push(page.join_for_returned_rows).push(" WHERE ");
     page.condition.push_to(query);
     if let Some(after) = &page.after {
         query.push(" AND ");
@@ -164,7 +158,6 @@ fn finish<T>(page: &PageQuery<T>, mut rows: Vec<PgRow>) -> Stored<ConnectionPage
     connection(nodes, page.first, total_count, has_previous_page, &page.scope, page.position)
 }
 
-/// Builds a page from up to one node more than requested.
 pub(crate) fn connection<T>(
     nodes: Vec<T>,
     first: u32,

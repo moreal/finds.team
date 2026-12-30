@@ -176,7 +176,7 @@ impl RobotsCache {
     }
 
     async fn fetch(&self, web: &Web, host: &SiteHost) -> Result<RobotsPolicy, WebFailure> {
-        let page = web.get(&https_url(host, "/robots.txt"), "text/plain").await?;
+        let page = web.get_within_host(&https_url(host, "/robots.txt"), "text/plain").await?;
         match page.status {
             200..=299 => Ok(RobotsPolicy::parse(&page.text(), &self.product_token)),
             429 => Err(WebFailure::transport("robots.txt returned HTTP 429")),

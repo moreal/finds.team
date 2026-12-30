@@ -38,14 +38,17 @@ impl SecurityEventLog for Postgres {
     }
 }
 
+fn sort_into_lock_order(buckets: &mut [(String, u32)]) {
+    buckets.sort();
+}
+
 impl Postgres {
     async fn consume_budgets(&self, buckets: &[AuthRateBucket], now: Instant) -> Stored<AuthRateDecision> {
         let mut keyed: Vec<(String, u32)> = buckets
             .iter()
             .map(|bucket| (format!("v{}:{}", bucket.key.pepper_version, hex::encode(bucket.key.bytes)), bucket.limit))
             .collect();
-        // Requests share buckets, so locking them in one global order prevents deadlock.
-        keyed.sort();
+        sort_into_lock_order(&mut keyed);
         ensure((1..=3).contains(&keyed.len()), "Invalid authentication budget set")?;
         ensure(keyed.windows(2).all(|pair| pair[0].0 != pair[1].0), "Duplicate authentication budget")?;
         let mut transaction = self.pool.begin().await?;

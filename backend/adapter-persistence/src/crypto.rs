@@ -12,7 +12,6 @@ use rand::RngCore;
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-/// AES-256-GCM with versioned keys that the composition root loads once.
 pub struct AesGcmMailPayloadCrypto {
     active_version: i32,
     keys: BTreeMap<i32, Zeroizing<[u8; 32]>>,
@@ -72,7 +71,6 @@ fn hmac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     mac.finalize().into_bytes().into()
 }
 
-/// Binds a payload to its routing metadata, so stored rows cannot be mixed.
 fn associated_data(metadata: &MailPayloadMetadata) -> std::result::Result<Vec<u8>, Invalid> {
     let expires_at = metadata.expires_at.truncated_to_micros();
     let mut data = Vec::new();
@@ -149,7 +147,7 @@ mod tests {
     fn receipt_fingerprints_are_stable_and_separate_provider_and_key() {
         let keys = crypto(2, &[(1, 7), (2, 8)]).unwrap();
         let fingerprint = |provider, version| {
-            keys.fingerprint_receipt(&MailProvider::from_static(provider), "private receipt", version)
+            keys.fingerprint_receipt(&MailProvider::unchecked_static(provider), "private receipt", version)
         };
         let first = fingerprint("smtp", 1).unwrap();
         assert!(first.starts_with("hmac-sha256:v1:") && first.len() == 15 + 64);

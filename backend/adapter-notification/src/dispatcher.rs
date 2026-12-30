@@ -35,7 +35,6 @@ impl Default for DispatchSettings {
     }
 }
 
-/// Validated [`DispatchSettings`].
 #[derive(Clone, Debug)]
 pub struct DispatchPolicy(DispatchSettings);
 
@@ -81,7 +80,6 @@ finds_domain::named_enum! {
 pub trait DispatchMetrics: Send + Sync {
     fn record(&self, outcome: DispatchOutcome);
 
-    /// How long a leased message has existed.
     fn queue_age(&self, _age: Duration) {}
 }
 
@@ -120,12 +118,12 @@ impl OutboxDispatcher {
             return Ok(());
         }
         if lease.recovered {
-            let provider = MailProvider::from_static("outbox-recovery");
+            let provider = MailProvider::unchecked_static("outbox-recovery");
             let result = DeliveryResult::Indeterminate { provider, failure: MailFailure::Unknown };
             return self.finish(lease, result).await;
         }
         let Some(message) = self.open(lease) else {
-            let provider = MailProvider::from_static("outbox-payload");
+            let provider = MailProvider::unchecked_static("outbox-payload");
             let result = DeliveryResult::Rejected { provider, failure: MailFailure::InvalidMessage, retryable: false };
             return self.finish(lease, result).await;
         };

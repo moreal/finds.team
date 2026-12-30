@@ -1,5 +1,3 @@
-//! The queries the frontend really sends, taken from its compiled Relay artifacts.
-
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -32,7 +30,6 @@ fn ids(connection: &Value) -> Vec<String> {
     edges.iter().map(|edge| edge["node"]["id"].as_str().unwrap().to_owned()).collect()
 }
 
-/// The object with some members added or replaced.
 fn with(base: &Value, changes: Value) -> Value {
     let mut merged: Map<_, _> = base.as_object().unwrap().clone();
     merged.extend(changes.as_object().unwrap().clone());
@@ -62,7 +59,6 @@ impl Browser {
 struct Seeded {
     server: Server,
     sites: Vec<i64>,
-    /// Three open postings of each site, then a closed one of the first site.
     postings: Vec<i64>,
 }
 
@@ -291,7 +287,7 @@ async fn administration_is_closed_to_everyone_else() {
         "idempotencyKey": Uuid::new_v4().to_string(), "clientMutationId": "relay-command" } });
 
     let history = &admin.relay(requests[0].0, requests[0].1.clone()).await["careerSite"]["crawlHistory"];
-    assert_eq!(ids(history), [run.clone()]);
+    assert_eq!(ids(history), std::slice::from_ref(&run));
     assert_eq!(history["edges"][0]["node"]["counts"]["fetched"], 7);
     assert_eq!(admin.relay(requests[3].0, requests[3].1.clone()).await["node"]["id"], json!(run));
     let statuses = admin.relay("AdminOperationsStatusesQuery", json!({})).await;

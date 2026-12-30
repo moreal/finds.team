@@ -9,7 +9,7 @@ fn party() -> RelyingParty {
 
 fn register(authenticator: &Authenticator) -> Option<Registration> {
     let client_data = authenticator.client_data("webauthn.create", &base64(&CHALLENGE));
-    party().verify_registration(&CHALLENGE, &client_data, &authenticator.attestation_object())
+    party().verify_registration_without_attestation(&CHALLENGE, &client_data, &authenticator.attestation_object())
 }
 
 fn assert(authenticator: &Authenticator, stored_count: u32, backup_eligible: bool) -> Option<Assertion> {
@@ -62,7 +62,7 @@ fn challenges_types_and_signatures_must_match() {
     let attestation = authenticator.attestation_object();
     for (ceremony, challenge) in [("webauthn.get", CHALLENGE), ("webauthn.create", [6; 32])] {
         let client_data = authenticator.client_data(ceremony, &base64(&challenge));
-        assert_eq!(party().verify_registration(&CHALLENGE, &client_data, &attestation), None);
+        assert_eq!(party().verify_registration_without_attestation(&CHALLENGE, &client_data, &attestation), None);
     }
     let client_data = authenticator.client_data("webauthn.get", &base64(&CHALLENGE));
     let (data, mut signature) = authenticator.sign(&client_data);
@@ -101,6 +101,6 @@ fn malformed_attestations_are_rejected_without_panicking() {
     let trailing = [valid.as_slice(), &[0]].concat();
     let truncated = (0..valid.len()).map(|length| valid[..length].to_vec());
     for object in truncated.chain([deeply_nested, trailing, vec![0xff; 64]]) {
-        assert_eq!(party().verify_registration(&CHALLENGE, &client_data, &object), None);
+        assert_eq!(party().verify_registration_without_attestation(&CHALLENGE, &client_data, &object), None);
     }
 }

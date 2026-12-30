@@ -138,11 +138,11 @@ fn text() -> MailContent {
 }
 
 fn rejected(failure: MailFailure, retryable: bool) -> DeliveryResult {
-    DeliveryResult::Rejected { provider: MailProvider::from_static("ses"), failure, retryable }
+    DeliveryResult::Rejected { provider: MailProvider::unchecked_static("ses"), failure, retryable }
 }
 
 fn indeterminate(failure: MailFailure) -> DeliveryResult {
-    DeliveryResult::Indeterminate { provider: MailProvider::from_static("ses"), failure }
+    DeliveryResult::Indeterminate { provider: MailProvider::unchecked_static("ses"), failure }
 }
 
 fn decoded(encoded: &str) -> (String, String) {

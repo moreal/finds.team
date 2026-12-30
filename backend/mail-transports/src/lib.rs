@@ -1,5 +1,3 @@
-//! SMTP and Amazon SES implementations of [`mail::MailTransport`].
-
 mod ses;
 mod smtp;
 

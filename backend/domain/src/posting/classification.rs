@@ -149,7 +149,7 @@ fn classify_hint<T>(hint: Option<&str>, classify: fn(&str) -> Option<T>, unknown
 }
 
 fn compact_whitespace(value: &str) -> String {
-    static WHITESPACE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\s+"));
+    static WHITESPACE: LazyLock<Regex> = LazyLock::new(|| ascii_boundary_pattern(r"\s+"));
     WHITESPACE.replace_all(trim(value), " ").into_owned()
 }
 
@@ -165,9 +165,6 @@ fn explicit_requirement(text: &str) -> Option<SkillRequirementLevel> {
     }
 }
 
-/// A suffix closes the pending list: "Java, Kotlin required" qualifies both members. An already
-/// qualified member closes its own group, so "Java required, Kotlin preferred" keeps two levels.
-/// Sentence, semicolon and contrast boundaries never share a qualifier.
 fn qualified_clauses(text: &str, fallback: SkillRequirementLevel) -> Vec<(&str, SkillRequirementLevel)> {
     let mut clauses = Vec::new();
     for sentence in sentences(text) {
@@ -198,14 +195,13 @@ fn sentences(text: &str) -> Vec<&str> {
 
 fn find_mentions<'a, 't>(taxonomy: &'a SkillTaxonomy, text: &'t str) -> Vec<(&'a SkillDefinition, &'t str)> {
     let mention = |skill: &'a SkillDefinition| {
-        let evidence = skill.patterns().iter().find_map(|(alias, pattern)| find_alias(alias, pattern, text))?;
+        let evidence =
+            skill.patterns_longest_first().iter().find_map(|(alias, pattern)| find_alias(alias, pattern, text))?;
         Some((skill, evidence))
     };
     taxonomy.skills().iter().filter_map(mention).collect()
 }
 
-/// Punctuation forms are atomic: C must not match C++ or C#, and Go must not match Go-to-market.
-/// Korean postpositions may follow a name directly.
 fn find_alias<'t>(alias: &str, pattern: &Regex, text: &'t str) -> Option<&'t str> {
     let mut start = 0;
     while let Some(found) = pattern.find_at(text, start) {
@@ -225,7 +221,6 @@ fn find_alias<'t>(alias: &str, pattern: &Regex, text: &'t str) -> Option<&'t str
     None
 }
 
-/// Section importance cannot establish whether an everyday word names a technology.
 fn is_technical_mention(before: &str, after: &str) -> bool {
     let stands_alone = trim(before).is_empty() && trim(after).trim_end_matches(['.', '!']).is_empty();
     stands_alone || TECHNICAL_BEFORE.is_match(before) || TECHNICAL_AFTER.is_match(after)
@@ -282,18 +277,20 @@ fn canonical_location(key: &str) -> Option<&'static str> {
     }
 }
 
-/// Word boundaries and whitespace are ASCII-only so Hangul may directly follow a Latin word.
-fn pattern(source: &str) -> Regex {
+fn ascii_boundary_pattern(source: &str) -> Regex {
     let ascii = source.replace(r"\b", r"(?-u:\b)").replace(r"\s", r"(?-u:\s)");
     Regex::new(&ascii).expect("classification patterns are valid")
 }
 
-static CLAUSE_BOUNDARY: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i);|[.!?]\s+|\s+(?:but|하지만)\s+"));
-static LIST_SEPARATOR: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i)[,/]|\s+(?:and|및)\s+"));
-static PREFERRED_HINT: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i)\b(?:preferred|nice to have|optional)\b|우대"));
-static REQUIRED_HINT: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i)\b(?:required|must have|essential)\b|필수"));
+static CLAUSE_BOUNDARY: LazyLock<Regex> =
+    LazyLock::new(|| ascii_boundary_pattern(r"(?i);|[.!?]\s+|\s+(?:but|하지만)\s+"));
+static LIST_SEPARATOR: LazyLock<Regex> = LazyLock::new(|| ascii_boundary_pattern(r"(?i)[,/]|\s+(?:and|및)\s+"));
+static PREFERRED_HINT: LazyLock<Regex> =
+    LazyLock::new(|| ascii_boundary_pattern(r"(?i)\b(?:preferred|nice to have|optional)\b|우대"));
+static REQUIRED_HINT: LazyLock<Regex> =
+    LazyLock::new(|| ascii_boundary_pattern(r"(?i)\b(?:required|must have|essential)\b|필수"));
 static NEGATED_REQUIREMENT: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(
+    ascii_boundary_pattern(
         r"(?i)\bnot (?:required|essential)\b|\bno\s+.+\b(?:experience|knowledge)\s+(?:is\s+)?required\b|필수(?:가|는)?\s*아",
     )
 });
@@ -309,16 +306,17 @@ static ROLE_PATTERNS: LazyLock<Vec<(RoleCategory, Regex)>> = LazyLock::new(|| {
         (RoleCategory::Product, r"\b(?:product manager|product owner)\b|프로덕트 매니저|기획자"),
         (RoleCategory::Qa, r"\b(?:qa|quality assurance|test engineer)\b|품질"),
     ]
-    .map(|(role, source)| (role, pattern(source)))
+    .map(|(role, source)| (role, ascii_boundary_pattern(source)))
     .into()
 });
-static NAME_BEFORE: LazyLock<Regex> = LazyLock::new(|| pattern(r"[\p{L}\p{N}_+#.]$"));
-static NAME_END: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"^(?:$|[^\p{L}\p{N}_+#.\-]|(?:과|와|을|를|은|는|이|가|로|으로)(?:\s|$)|\.(?:\s|$))"));
+static NAME_BEFORE: LazyLock<Regex> = LazyLock::new(|| ascii_boundary_pattern(r"[\p{L}\p{N}_+#.]$"));
+static NAME_END: LazyLock<Regex> = LazyLock::new(|| {
+    ascii_boundary_pattern(r"^(?:$|[^\p{L}\p{N}_+#.\-]|(?:과|와|을|를|은|는|이|가|로|으로)(?:\s|$)|\.(?:\s|$))")
+});
 static TECHNICAL_BEFORE: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"(?i)\b(?:with|using|in|of|required|preferred)\s+$"));
+    LazyLock::new(|| ascii_boundary_pattern(r"(?i)\b(?:with|using|in|of|required|preferred)\s+$"));
 static TECHNICAL_AFTER: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(
+    ascii_boundary_pattern(
         r"(?i)^(?:과|와|을|를|은|는|이|가|로|으로)?\s+(?:(?:developer|engineer|programming|language|framework|experience|knowledge)\b|(?:is\s+)?(?:required|preferred|optional|not\s+required)\b|개발|경험|사용|필수|우대)",
     )
 });

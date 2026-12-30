@@ -34,18 +34,15 @@ impl MailTransport for Inbox {
     }
 }
 
-/// The whole application on its own database and port.
 pub struct Server {
     pub url: String,
     pub clock: Arc<ManualClock>,
-    /// Connected as the owner of the schema.
     pub database: PgPool,
     inbox: Inbox,
 }
 
 static NEXT_EMAIL: AtomicU64 = AtomicU64::new(0);
 
-/// An address no other test uses, because rate limits count per address.
 pub fn new_email() -> String {
     format!("private-{}@example.test", NEXT_EMAIL.fetch_add(1, Ordering::Relaxed))
 }
@@ -126,7 +123,6 @@ impl Server {
         sqlx::query_scalar("SELECT action FROM security_events ORDER BY ctid").fetch_all(&self.database).await.unwrap()
     }
 
-    /// Waits for the next code delivered to an address.
     pub async fn code(&self, email: &str) -> String {
         for _ in 0..100 {
             let found = {
@@ -152,7 +148,6 @@ impl Server {
         browser
     }
 
-    /// A new account with one Passkey, in a restricted session that has just finished enrollment.
     pub async fn enroll(&self, email: &str) -> (Browser, Authenticator, Value) {
         let mut browser = self.browser().await;
         browser.prove_address(self, "enrollment", email, None).await;

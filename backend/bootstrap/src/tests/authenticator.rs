@@ -79,7 +79,6 @@ pub fn base64(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// A software Passkey whose every claim can be falsified.
 pub struct Authenticator {
     pub key: Key,
     pub id: Vec<u8>,
@@ -131,7 +130,6 @@ impl Authenticator {
         ]))
     }
 
-    /// Answers registration options and remembers whose Passkey this is.
     pub fn register(&mut self, options: &Value) -> Value {
         self.user_handle = URL_SAFE_NO_PAD.decode(options["user"]["id"].as_str().unwrap()).unwrap();
         let client_data = self.client_data("webauthn.create", options["challenge"].as_str().unwrap());
@@ -142,7 +140,6 @@ impl Authenticator {
         }))
     }
 
-    /// The authenticator data and its signature together with the client data.
     pub fn sign(&self, client_data: &[u8]) -> (Vec<u8>, Vec<u8>) {
         let data = self.authenticator_data(self.flags);
         let signature = self.key.sign(&[&data, digest(&SHA256, client_data).as_ref()].concat());

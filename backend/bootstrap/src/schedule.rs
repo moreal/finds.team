@@ -21,8 +21,6 @@ pub struct Schedule {
 }
 
 impl Schedule {
-    /// Runs `job` at every interval until shutdown. Intervals that pass during a run cause one more run
-    /// right after it, never an overlapping one. A run in progress at shutdown is allowed to finish.
     pub fn every<F>(&self, interval: Duration, job: impl Fn() -> F + Send + 'static)
     where
         F: Future<Output = ()> + Send + 'static,
@@ -40,8 +38,6 @@ impl Schedule {
     }
 }
 
-/// Crawls due sites. A database failure while choosing them makes the application unhealthy
-/// until the next successful scan.
 pub struct CrawlScheduler {
     select: SelectDueSites,
     crawl: Arc<CrawlSite>,
@@ -49,7 +45,7 @@ pub struct CrawlScheduler {
     limit: usize,
     interval: Duration,
     permits: Arc<Semaphore>,
-    healthy: AtomicBool,
+    last_selection_succeeded: AtomicBool,
 }
 
 impl CrawlScheduler {
@@ -67,18 +63,18 @@ impl CrawlScheduler {
             limit,
             interval,
             permits: Arc::new(Semaphore::new(concurrency)),
-            healthy: AtomicBool::new(true),
+            last_selection_succeeded: AtomicBool::new(true),
         }
     }
 
     pub fn is_healthy(&self) -> bool {
-        self.healthy.load(Ordering::Relaxed)
+        self.last_selection_succeeded.load(Ordering::Relaxed)
     }
 
     pub async fn scan(&self) {
         let window = self.clock.now().epoch_millis().div_euclid(self.interval.as_millis() as i64);
         let due = self.select.execute(self.limit).await;
-        self.healthy.store(due.is_ok(), Ordering::Relaxed);
+        self.last_selection_succeeded.store(due.is_ok(), Ordering::Relaxed);
         let due = match due {
             Ok(due) => due,
             Err(error) => return tracing::error!(%error, "Scheduled crawl selection failed"),
@@ -86,7 +82,7 @@ impl CrawlScheduler {
         let mut runs = JoinSet::new();
         for site_id in due {
             let (crawl, permits) = (self.crawl.clone(), self.permits.clone());
-            let command = self.command(site_id, window);
+            let command = self.command_shared_by_replicas(site_id, window);
             runs.spawn(async move {
                 let _permit = permits.acquire_owned().await;
                 if !crawl.shutdown.is_cancelled() {
@@ -101,8 +97,7 @@ impl CrawlScheduler {
         }
     }
 
-    /// Replicas scanning in the same window share the key, so only one of them crawls the site.
-    fn command(&self, site_id: CareerSiteId, window: i64) -> CrawlSiteCommand {
+    fn command_shared_by_replicas(&self, site_id: CareerSiteId, window: i64) -> CrawlSiteCommand {
         let key = format!("crawl_scheduler:{}:{}:{window}", site_id.value(), self.interval.as_millis());
         let metadata = CommandMetadata { trace: TraceIds::random(), idempotency_key: name_uuid(&key) };
         CrawlSiteCommand { site_id, trigger: CrawlTrigger::Scheduled, metadata }

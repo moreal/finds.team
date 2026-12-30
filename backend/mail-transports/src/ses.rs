@@ -169,7 +169,7 @@ impl fmt::Debug for SesTransport {
 #[async_trait]
 impl MailTransport for SesTransport {
     fn provider(&self) -> MailProvider {
-        MailProvider::from_static("ses")
+        MailProvider::unchecked_static("ses")
     }
 
     async fn send(&self, message: &MailMessage, _: &DeliveryContext) -> DeliveryResult {

@@ -118,7 +118,6 @@ fn environment_names(name: &str) -> [String; 2] {
     [upper.replace('-', ""), upper.replace('-', "_")]
 }
 
-/// `100ms`, `5s`, `15m`, `24h`, `1d`, ISO-8601 such as `PT15M`, or bare milliseconds.
 fn parse_duration(value: &str) -> Option<Duration> {
     let value = value.to_ascii_lowercase();
     if let Some(iso) = value.strip_prefix('p') {

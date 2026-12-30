@@ -1,5 +1,3 @@
-//! Discovers and crawls career sites over the public internet.
-
 mod config;
 mod fetcher;
 mod fingerprint;

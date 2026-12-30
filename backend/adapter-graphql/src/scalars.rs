@@ -1,7 +1,6 @@
 use finds_domain::time::Instant;
 use necrassrs::{JsonValue, Scalar, ScalarError, ScalarLiteral};
 
-/// An ISO-8601 instant. Input is validated where it is used, so that each field reports its own error.
 #[derive(Clone)]
 pub struct DateTime(String);
 

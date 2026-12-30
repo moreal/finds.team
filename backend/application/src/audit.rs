@@ -113,7 +113,6 @@ impl AuditTarget {
     }
 }
 
-/// A successful business change to append to the ledger.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AuditEvent {
     pub id: Uuid,
@@ -129,7 +128,6 @@ impl AuditEvent {
     pub const SCHEMA_VERSION: i32 = 1;
 }
 
-/// Historical identity only; a ledger row cannot reconstruct live roles or session credentials.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AuditRecord {
     pub id: Uuid,
@@ -166,7 +164,6 @@ impl AuditFilter {
     }
 }
 
-/// Denied or suspicious requests, recorded separately from successful business changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SecurityEventAction {
     RegistrationDenied,

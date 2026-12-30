@@ -1,5 +1,3 @@
-//! WebAuthn ceremonies. Cryptographic verification always runs before a short locked transaction.
-
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,7 +20,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::session::{Login, Session};
-use crate::webauthn::{ALGORITHMS, RelyingParty, SignedAssertion, StoredKey};
+use crate::webauthn::{ALGORITHMS_BY_PREFERENCE, RelyingParty, SignedAssertion, StoredKey};
 
 const CEREMONY_LIFETIME: Duration = Duration::from_secs(300);
 const LOGIN_LIFETIME: Duration = Duration::from_secs(12 * 3600);
@@ -31,9 +29,7 @@ const TRANSPORTS: [&str; 6] = ["ble", "hybrid", "internal", "nfc", "smart-card",
 #[derive(Debug)]
 pub enum Refusal {
     Rejected,
-    /// The ceremony was already completed.
     Replayed,
-    /// The idempotency key belongs to a different command.
     Conflict,
     Unavailable(Error),
 }
@@ -60,15 +56,12 @@ fn check(condition: bool) -> Outcome<()> {
     accept(condition.then_some(()))
 }
 
-/// A challenge this browser session was asked to sign.
 pub struct Ceremony {
     record: WebauthnChallenge,
     challenge: [u8; 32],
 }
 
-/// Retained so that a retry of the same command can be answered after a lost response. It never
-/// restores permission to register anything else.
-pub struct CompletedRegistration {
+pub struct ReplayableRegistration {
     key: Uuid,
     fingerprint: CommandRequestHash,
     record: WebauthnChallenge,
@@ -170,7 +163,6 @@ enum Completion {
 }
 
 impl Ceremonies {
-    /// The live account and session behind a login; `None` once either stops being usable.
     pub async fn principal(&self, login: Option<Login>) -> Result<Option<SessionPrincipal>, Error> {
         let Some(login) = login else { return Ok(None) };
         let mut tx = self.identity.transactions.begin().await?;
@@ -270,7 +262,7 @@ impl Ceremonies {
         session.authentication_completed = true;
         session.restricted = None;
         session.registration = None;
-        session.completed_registration = None;
+        session.replayable_registration = None;
         Ok(())
     }
 
@@ -304,7 +296,7 @@ impl Ceremonies {
             "challenge": URL_SAFE_NO_PAD.encode(ceremony.challenge),
             "excludeCredentials": excluded.collect::<Vec<_>>(),
             "extensions": { "credProps": true },
-            "pubKeyCredParams": ALGORITHMS.map(|algorithm| json!({ "alg": algorithm, "type": "public-key" })),
+            "pubKeyCredParams": ALGORITHMS_BY_PREFERENCE.map(|algorithm| json!({ "alg": algorithm, "type": "public-key" })),
             "rp": { "id": self.relying_party.id, "name": "finds.team" },
             "timeout": CEREMONY_LIFETIME.as_millis() as u64,
             "user": {
@@ -314,7 +306,7 @@ impl Ceremonies {
             },
         });
         session.registration = Some(ceremony);
-        session.completed_registration = None;
+        session.replayable_registration = None;
         Ok(options)
     }
 
@@ -325,10 +317,10 @@ impl Ceremonies {
         metadata: CommandMetadata,
     ) -> Outcome<Value> {
         let key = metadata.idempotency_key;
-        if let Some(completed) = session.completed_registration.as_ref().filter(|completed| completed.key == key) {
+        if let Some(completed) = session.replayable_registration.as_ref().filter(|completed| completed.key == key) {
             return self.replay(session, completed, passkey, metadata).await;
         }
-        let completed_before = session.completed_registration.is_some();
+        let completed_before = session.replayable_registration.is_some();
         let missing = if completed_before { Refusal::Replayed } else { Refusal::Rejected };
         let ceremony = session.registration.as_ref().ok_or(missing)?;
         check(self.is_bound(&ceremony.record, session.id()))?;
@@ -350,7 +342,7 @@ impl Ceremonies {
         let response = respond(&completion)?;
         let Completion::Registered { passkey_id, .. } = completion else { return Err(Refusal::Rejected) };
         let additional = scope.scope == RestrictedSessionScope::AdditionalPasskey;
-        session.completed_registration = Some(CompletedRegistration {
+        session.replayable_registration = Some(ReplayableRegistration {
             key,
             fingerprint: passkey.fingerprint(),
             record: ceremony.record.clone(),
@@ -368,7 +360,7 @@ impl Ceremonies {
     async fn replay(
         &self,
         session: &Session,
-        completed: &CompletedRegistration,
+        completed: &ReplayableRegistration,
         passkey: &NewPasskey,
         metadata: CommandMetadata,
     ) -> Outcome<Value> {
@@ -392,7 +384,6 @@ impl Ceremonies {
         respond(&completion)
     }
 
-    /// A conflict is an error, so the caller rolls back and the challenge stays usable.
     async fn complete(
         &self,
         tx: &mut dyn Transaction,
@@ -441,8 +432,11 @@ impl Ceremonies {
         check(credential.has_canonical_id())?;
         let account = self.account(scope.user_id).await?;
         let AttestationResponse { client_data, attestation_object, transports } = &credential.response;
-        let verified =
-            accept(self.relying_party.verify_registration(&ceremony.challenge, &client_data.0, &attestation_object.0))?;
+        let verified = accept(self.relying_party.verify_registration_without_attestation(
+            &ceremony.challenge,
+            &client_data.0,
+            &attestation_object.0,
+        ))?;
         let is_registered = account.credentials.iter().any(|known| known.material.id().as_str() == credential.id);
         check(verified.credential_id == credential.raw_id.0 && !is_registered)?;
         let transports = transports.iter().flatten().filter(|transport| TRANSPORTS.contains(&transport.as_str()));
