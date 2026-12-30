@@ -101,7 +101,7 @@ export async function loginPasskey() {
   const options = await securityPost<Request>('/webauthn/authenticate/options');
   const credential = await navigator.credentials.get({ publicKey: requestOptions(options) }) as PublicKeyCredential | null;
   if (!credential) throw new DOMException('Cancelled', 'NotAllowedError');
-  return securityPost<{ authenticated: boolean }>('/login/webauthn', serializedCredential(credential));
+  return securityPost<{ authenticated: boolean }>('/webauthn/authenticate', serializedCredential(credential));
 }
 export function securityError(error: unknown, proof = false): string {
   if (error instanceof DOMException && ['NotAllowedError', 'AbortError'].includes(error.name)) return 'Passkey 요청이 취소되었거나 시간이 초과되었어요. 다시 시도할 수 있어요.';

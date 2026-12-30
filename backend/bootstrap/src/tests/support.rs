@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::authenticator::{Authenticator, Key};
 use crate::Application;
-use crate::settings::{Properties, Settings};
+use crate::settings::{Settings, Variables};
 
 #[derive(Clone, Default)]
 pub struct Inbox(Arc<Mutex<Vec<MailMessage>>>);
@@ -49,6 +49,11 @@ pub fn new_email() -> String {
 
 pub const ADMIN: &str = "admin@example.test";
 
+pub fn variables<'a>(assignments: impl IntoIterator<Item = &'a str>) -> Variables {
+    let pairs = assignments.into_iter().map(|assignment| assignment.split_once('=').unwrap());
+    pairs.map(|(name, value)| (name.to_owned(), value.to_owned())).collect()
+}
+
 pub async fn new_database() -> PgConnectOptions {
     let server: PgConnectOptions = std::env::var("FINDS_TEST_DATABASE_URL")
         .expect("Set FINDS_TEST_DATABASE_URL to a PostgreSQL superuser URL")
@@ -77,16 +82,15 @@ impl Server {
 
     pub async fn with_settings(changes: &[&str]) -> Self {
         let defaults = [
-            "spring.profiles.active=test",
-            "finds.mail.recording=true",
-            "finds.mail.scan-interval=100ms",
-            "finds.crawl.scan-interval=1h",
-            "finds.security.trusted-proxy-cidrs=127.0.0.0/8",
-            &format!("finds.security.admin-emails={ADMIN}"),
-            &format!("finds.security.hash-keys.1={}", STANDARD.encode([1; 32])),
+            "FINDS_ENV=development",
+            "FINDS_MAIL_RECORDING=true",
+            "FINDS_MAIL_SCAN_INTERVAL=100ms",
+            "FINDS_CRAWL_SCAN_INTERVAL=1h",
+            "FINDS_TRUSTED_PROXY_CIDRS=127.0.0.0/8",
+            &format!("FINDS_INITIAL_ADMIN_EMAILS={ADMIN}"),
+            &format!("FINDS_SECURITY_HASH_KEYS_1={}", STANDARD.encode([1; 32])),
         ];
-        let arguments = defaults.iter().chain(changes).map(|argument| format!("--{argument}"));
-        let mut settings = Settings::load(&Properties::new(arguments, []).unwrap()).unwrap();
+        let mut settings = Settings::load(&variables(defaults.into_iter().chain(changes.iter().copied()))).unwrap();
         let database = new_database().await;
         settings.runtime_database = database.clone().options([("role", "finds_app")]);
         settings.migration_database = database.clone();
@@ -285,7 +289,7 @@ impl Browser {
     pub async fn login(&mut self, authenticator: &mut Authenticator) {
         let options = self.login_options().await;
         authenticator.count += 1;
-        let response = self.post("/login/webauthn", &authenticator.assert(&options)).await;
+        let response = self.post("/webauthn/authenticate", &authenticator.assert(&options)).await;
         assert_eq!(response.status, StatusCode::OK, "{}", response.text);
         self.refresh_csrf().await;
     }

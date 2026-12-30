@@ -33,7 +33,7 @@ try {
     const response = await call("/auth/csrf"); assert.equal(response.status, 200); token = response.data.token;
   }
   async function cookie() {
-    const found = (await context.cookies()).find(c => c.name === "JSESSIONID");
+    const found = (await context.cookies()).find(c => c.name === "__Host-finds-session");
     assert.ok(found?.secure && found.httpOnly && found.sameSite === "Lax"); return found.value;
   }
   async function delivered(purpose) {
@@ -64,7 +64,7 @@ try {
       return assertion.toJSON();
     }, options.data);
     const before = await cookie();
-    const response = await call("/login/webauthn", credential);
+    const response = await call("/webauthn/authenticate", credential);
     if (response.status === 200) { assert.notEqual(await cookie(), before); await refresh(); }
     return response.status;
   }
@@ -117,10 +117,10 @@ try {
     const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
     return credential.toJSON();
   }, await oldOptions.json());
-  assert.equal((await oldContext.request.post(`${config.origin}/login/webauthn`, {
+  assert.equal((await oldContext.request.post(`${config.origin}/webauthn/authenticate`, {
     headers: { "X-CSRF-TOKEN": oldCsrf.token }, data: oldAssertion,
   })).status(), 200);
-  assert.notEqual((await oldContext.cookies()).find(c => c.name === "JSESSIONID").value, await cookie());
+  assert.notEqual((await oldContext.cookies()).find(c => c.name === "__Host-finds-session").value, await cookie());
   assert.equal((await oldContext.request.get(`${config.origin}/auth/session`)).status(), 200);
   const recoveryOtp = await delivered("recovery");
   assert.equal((await call("/auth/recovery/otp/verify", { email: config.email, otp: recoveryOtp })).status, 401);

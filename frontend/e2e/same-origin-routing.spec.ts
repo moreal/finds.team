@@ -77,7 +77,7 @@ test("browser GraphQL stays same-origin and bypasses Start", async ({ page }) =>
 });
 
 test("backend-owned auth prefixes bypass Start", async ({ request }) => {
-  for (const path of ["/auth/session", "/webauthn/registration", "/login/webauthn"]) {
+  for (const path of ["/auth/session", "/webauthn/registration", "/webauthn/authenticate"]) {
     const response = await request.get(`${publicOrigin}${path}`, {
       headers: { accept: "application/json" },
     });

@@ -3,7 +3,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use bootstrap::settings::{Properties, Settings};
+use bootstrap::settings::{Settings, SettingsError};
 use bootstrap::{Application, StartError, SystemClock, delivery};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
@@ -23,8 +23,10 @@ async fn main() -> ExitCode {
 }
 
 async fn run() -> Result<(), StartError> {
-    let properties = Properties::new(std::env::args().skip(1), std::env::vars())?;
-    let settings = Settings::load(&properties)?;
+    if std::env::args().len() > 1 {
+        return Err(SettingsError::new("Command line", "takes no arguments; use environment variables").into());
+    }
+    let settings = Settings::load(&std::env::vars().collect())?;
     let transport = delivery::transport(&settings.mail).await?;
     let mut terminate = signal(SignalKind::terminate())?;
     let port = settings.port;

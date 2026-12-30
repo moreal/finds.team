@@ -10,7 +10,7 @@ use super::support::*;
 async fn everything_not_listed_is_denied_and_recorded() {
     let server = Server::start().await;
     let mut browser = server.browser().await;
-    for path in ["/", "/login", "/actuator", "/actuator/metrics", "/auth/csrf/", "/auth/logout", "/graphql"] {
+    for path in ["/", "/login", "/health", "/metrics", "/login/webauthn", "/auth/csrf/", "/auth/logout", "/graphql"] {
         let response = browser.get(path).await;
         assert_eq!(response.status, StatusCode::UNAUTHORIZED, "{path}");
         assert_eq!(response.header("x-content-type-options"), "nosniff");
@@ -23,7 +23,7 @@ async fn everything_not_listed_is_denied_and_recorded() {
         without_token.csrf = None;
         assert_eq!(without_token.send(method, "/anything", None).await.status, StatusCode::FORBIDDEN);
     }
-    assert_eq!(server.events().await, ["identity.authorization_denied"; 15]);
+    assert_eq!(server.events().await, ["identity.authorization_denied"; 16]);
 }
 
 #[tokio::test]
@@ -66,7 +66,7 @@ async fn queries_are_public_but_a_selected_mutation_needs_the_csrf_token() {
 
 #[tokio::test]
 async fn request_bodies_are_bounded_and_malformed_ones_are_client_errors() {
-    let server = Server::with_settings(&["finds.graphql.maximum-request-bytes=1024"]).await;
+    let server = Server::with_settings(&["FINDS_GRAPHQL_MAXIMUM_REQUEST_BYTES=1024"]).await;
     let mut browser = server.browser().await;
     let mut post = async |path: &str, body: &str| browser.send(Method::POST, path, Some(body.to_owned())).await.status;
     let large = format!("\"{}\"", "x".repeat(70_000));
@@ -74,9 +74,9 @@ async fn request_bodies_are_bounded_and_malformed_ones_are_client_errors() {
         ("/graphql", large.as_str(), StatusCode::PAYLOAD_TOO_LARGE),
         ("/graphql", "{", StatusCode::BAD_REQUEST),
         ("/graphql", "{\"query\":null}", StatusCode::BAD_REQUEST),
-        ("/login/webauthn", &large, StatusCode::PAYLOAD_TOO_LARGE),
-        ("/login/webauthn", "null", StatusCode::BAD_REQUEST),
-        ("/login/webauthn", "{\"id\":\"private-value\"}", StatusCode::BAD_REQUEST),
+        ("/webauthn/authenticate", &large, StatusCode::PAYLOAD_TOO_LARGE),
+        ("/webauthn/authenticate", "null", StatusCode::BAD_REQUEST),
+        ("/webauthn/authenticate", "{\"id\":\"private-value\"}", StatusCode::BAD_REQUEST),
         ("/webauthn/register", "{\"publicKey\":null}", StatusCode::BAD_REQUEST),
         ("/webauthn/register/options", "[", StatusCode::BAD_REQUEST),
         ("/auth/enrollment/otp/request", &large, StatusCode::BAD_REQUEST),
@@ -87,7 +87,7 @@ async fn request_bodies_are_bounded_and_malformed_ones_are_client_errors() {
     ] {
         assert_eq!(post(path, body).await, expected, "{path} {}", &body[..body.len().min(60)]);
     }
-    for path in ["/graphql", "/login/webauthn", "/auth/enrollment/otp/request"] {
+    for path in ["/graphql", "/webauthn/authenticate", "/auth/enrollment/otp/request"] {
         let mut browser = browser.clone();
         browser.extra_headers.push(("Content-Type", "text/plain".into()));
         assert_eq!(browser.send(Method::POST, path, None).await.status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
@@ -188,9 +188,9 @@ async fn denials_keep_their_status_when_events_cannot_be_stored() {
 async fn health_reflects_the_database_and_reveals_nothing_else() {
     let server = Server::start().await;
     let mut browser = Browser::without_session(&server);
-    for path in ["/actuator/health", "/actuator/health/readiness", "/actuator/health/liveness"] {
+    for path in ["/health/ready", "/health/live"] {
         let response = browser.get(path).await;
-        assert_eq!((response.status, response.text.as_str()), (StatusCode::OK, "{\"status\":\"UP\"}"));
+        assert_eq!((response.status, response.text.as_str()), (StatusCode::OK, "{\"status\":\"ok\"}"));
     }
     server
         .execute(
@@ -198,5 +198,5 @@ async fn health_reflects_the_database_and_reveals_nothing_else() {
              WHERE datname = current_database() AND pid <> pg_backend_pid()",
         )
         .await;
-    assert_eq!(browser.get("/actuator/health").await.status, StatusCode::OK, "the pool reconnects");
+    assert_eq!(browser.get("/health/ready").await.status, StatusCode::OK, "the pool reconnects");
 }

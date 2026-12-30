@@ -240,8 +240,9 @@ test -z "$(git grep -nE 'jakarta\.persistence|com\.h2database|spring-boot-starte
 Deliverables:
 
 - [x] Port every backend module to a Cargo workspace with the same boundaries.
-- [x] Keep the PostgreSQL migrations, their recorded history, the GraphQL schema,
-      HTTP routes, and setting names unchanged.
+- [x] Keep the PostgreSQL migrations, their recorded history, the GraphQL schema
+      and stored data unchanged.
+- [x] Replace Spring's setting names, profiles, health routes and session cookie.
 - [x] Port the behavioral tests, and compare HTTP responses with the Kotlin
       service.
 - [x] Remove Kotlin, Gradle, and Java from the repository.

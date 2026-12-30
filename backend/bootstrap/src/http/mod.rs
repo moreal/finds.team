@@ -31,7 +31,7 @@ use crate::name_uuid;
 use crate::schedule::CrawlScheduler;
 use crate::session::{Session, Sessions};
 
-const SESSION_COOKIE: &str = "JSESSIONID";
+const SESSION_COOKIE: &str = "__Host-finds-session";
 const CSRF_HEADER: &str = "X-CSRF-TOKEN";
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const MAX_PASSKEY_BODY: usize = 64 * 1024;
@@ -172,10 +172,8 @@ impl Web {
         }
         let path = caller.path.as_str();
         match (caller.method.as_str(), path) {
-            ("GET", "/actuator/health" | "/actuator/health/" | "/actuator/health/readiness") => {
-                return Ok(self.health().await);
-            }
-            ("GET", "/actuator/health/liveness") => return Ok(health_response(true)),
+            ("GET", "/health/ready") => return Ok(self.health().await),
+            ("GET", "/health/live") => return Ok(health_response(true)),
             _ => {}
         }
         let mut session = self.session(&caller.headers).await;
@@ -211,7 +209,7 @@ impl Web {
         match caller.path.as_str() {
             "/auth/logout" => self.logout(session).await,
             "/webauthn/authenticate/options" => Ok(ok(&self.ceremonies.authentication_options(session).await?)),
-            "/login/webauthn" => {
+            "/webauthn/authenticate" => {
                 let assertion: Credential<AssertionResponse> = passkey_body(caller, body).await?;
                 self.ceremonies.authenticate(session, &assertion).await?;
                 self.sessions.rotate(session);
@@ -443,6 +441,6 @@ fn problem(status: StatusCode, detail: &str) -> Response {
 }
 
 fn health_response(up: bool) -> Response {
-    let (status, name) = if up { (StatusCode::OK, "UP") } else { (StatusCode::SERVICE_UNAVAILABLE, "DOWN") };
+    let (status, name) = if up { (StatusCode::OK, "ok") } else { (StatusCode::SERVICE_UNAVAILABLE, "unavailable") };
     json_response(status, &json!({ "status": name }))
 }

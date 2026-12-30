@@ -11,10 +11,10 @@ use mail_transports::{SmtpConfig, SmtpCredentials, SmtpTls};
 use rand::Rng;
 use zeroize::Zeroizing;
 
-use super::{HOUR, MINUTE, Profiles, Properties, SECOND, SettingsError, require};
+use super::{HOUR, MINUTE, Mode, SECOND, SettingsError, Variables, require};
 
-const ENCRYPTION_KEY: &str = "finds.mail.encryption-key";
-const RETAINED_KEYS: &str = "finds.mail.retained-keys";
+const ENCRYPTION_KEY: &str = "FINDS_MAIL_ENCRYPTION_KEY";
+const RETAINED_KEYS: &str = "FINDS_MAIL_RETAINED_KEYS";
 
 pub struct MailSettings {
     pub sender: Mailbox,
@@ -37,63 +37,63 @@ pub struct SesSettings {
 }
 
 impl MailSettings {
-    pub(super) fn load(properties: &Properties, profiles: &Profiles<'_>) -> Result<Self, SettingsError> {
-        let address = properties.text("finds.mail.sender", "FINDS_MAIL_SENDER").unwrap_or("verify@finds.team");
-        let name = properties.text("finds.mail.sender-name", "FINDS_MAIL_SENDER_NAME").unwrap_or("finds.team");
-        let providers = providers(properties, profiles)?;
-        let scan_interval = properties.duration("finds.mail.scan-interval", 5 * SECOND)?;
+    pub(super) fn load(variables: &Variables, mode: Mode) -> Result<Self, SettingsError> {
+        let address = variables.text("FINDS_MAIL_SENDER").unwrap_or("verify@finds.team");
+        let name = variables.text("FINDS_MAIL_SENDER_NAME").unwrap_or("finds.team");
+        let providers = providers(variables, mode)?;
+        let scan_interval = variables.duration("FINDS_MAIL_SCAN_INTERVAL", 5 * SECOND)?;
         require(
             (Duration::from_millis(100)..=HOUR).contains(&scan_interval),
-            "finds.mail.scan-interval",
+            "FINDS_MAIL_SCAN_INTERVAL",
             "must be between 100ms and 1h",
         )?;
         Ok(Self {
             sender: Mailbox::new(address, Some(name.to_owned()))
-                .map_err(|error| SettingsError::new("finds.mail.sender", error.0))?,
-            crypto: Arc::new(crypto(properties, matches!(providers, ProviderSettings::Discard))?),
+                .map_err(|error| SettingsError::new("FINDS_MAIL_SENDER", error.0))?,
+            crypto: Arc::new(crypto(variables, matches!(providers, ProviderSettings::Discard))?),
             providers,
-            retry: retry(properties)?,
-            dispatch: dispatch(properties)?,
+            retry: retry(variables)?,
+            dispatch: dispatch(variables)?,
             scan_interval,
         })
     }
 }
 
-fn providers(properties: &Properties, profiles: &Profiles<'_>) -> Result<ProviderSettings, SettingsError> {
-    const RECORDING: &str = "finds.mail.recording";
-    let smtp = properties
-        .flag("finds.mail.smtp.enabled", "FINDS_MAIL_SMTP_ENABLED")?
-        .then(|| Ok((properties.number("finds.mail.smtp.priority", "", 100)?, smtp(properties)?)))
+fn providers(variables: &Variables, mode: Mode) -> Result<ProviderSettings, SettingsError> {
+    const RECORDING: &str = "FINDS_MAIL_RECORDING";
+    let smtp = variables
+        .flag("FINDS_MAIL_SMTP_ENABLED")?
+        .then(|| Ok((variables.number("FINDS_MAIL_SMTP_PRIORITY", 100)?, smtp(variables)?)))
         .transpose()?;
-    let ses = properties
-        .flag("finds.mail.ses.enabled", "FINDS_MAIL_SES_ENABLED")?
-        .then(|| Ok((properties.number("finds.mail.ses.priority", "", 50)?, ses(properties)?)))
+    let ses = variables
+        .flag("FINDS_MAIL_SES_ENABLED")?
+        .then(|| Ok((variables.number("FINDS_MAIL_SES_PRIORITY", 50)?, ses(variables)?)))
         .transpose()?;
-    if properties.flag(RECORDING, "FINDS_MAIL_RECORDING")? {
-        let exclusive = profiles.include_development() && smtp.is_none() && ses.is_none();
-        require(exclusive, RECORDING, "requires an exclusive explicit dev or test configuration")?;
+    if variables.flag(RECORDING)? {
+        let exclusive = mode == Mode::Development && smtp.is_none() && ses.is_none();
+        require(exclusive, RECORDING, "requires FINDS_ENV=development and no other mail transport")?;
         return Ok(ProviderSettings::Discard);
     }
-    require(smtp.is_some() || ses.is_some(), "finds.mail", "A production mail transport must be enabled")?;
+    require(smtp.is_some() || ses.is_some(), "FINDS_MAIL", "A production mail transport must be enabled")?;
     if let (Some((smtp, _)), Some((ses, _))) = (&smtp, &ses) {
-        require(smtp != ses, "finds.mail.smtp.priority", "Mail provider priorities must differ")?;
+        require(smtp != ses, "FINDS_MAIL_SMTP_PRIORITY", "Mail provider priorities must differ")?;
     }
     Ok(ProviderSettings::Deliver { smtp, ses })
 }
 
-fn smtp(properties: &Properties) -> Result<SmtpConfig, SettingsError> {
-    let username = properties.text("finds.mail.smtp.username", "FINDS_MAIL_SMTP_USERNAME");
-    let password = properties.text("finds.mail.smtp.password", "FINDS_MAIL_SMTP_PASSWORD");
+fn smtp(variables: &Variables) -> Result<SmtpConfig, SettingsError> {
+    let username = variables.text("FINDS_MAIL_SMTP_USERNAME");
+    let password = variables.text("FINDS_MAIL_SMTP_PASSWORD");
     require(
         username.is_some() == password.is_some(),
-        "finds.mail.smtp.username",
+        "FINDS_MAIL_SMTP_USERNAME",
         "requires both a username and a password",
     )?;
-    let host = properties.text("finds.mail.smtp.host", "FINDS_MAIL_SMTP_HOST");
+    let host = variables.text("FINDS_MAIL_SMTP_HOST");
     Ok(SmtpConfig {
-        host: host.ok_or(SettingsError::new("finds.mail.smtp.host", "is required"))?.to_owned(),
-        port: properties.number("finds.mail.smtp.port", "FINDS_MAIL_SMTP_PORT", 587)?,
-        tls: properties.parsed("finds.mail.smtp.tls", "", SmtpTls::Starttls, |value| {
+        host: host.ok_or(SettingsError::new("FINDS_MAIL_SMTP_HOST", "is required"))?.to_owned(),
+        port: variables.number("FINDS_MAIL_SMTP_PORT", 587)?,
+        tls: variables.parsed("FINDS_MAIL_SMTP_TLS", SmtpTls::Starttls, |value| {
             match value.to_ascii_uppercase().as_str() {
                 "NONE" => Some(SmtpTls::None),
                 "STARTTLS" => Some(SmtpTls::Starttls),
@@ -104,27 +104,27 @@ fn smtp(properties: &Properties) -> Result<SmtpConfig, SettingsError> {
         credentials: username
             .zip(password)
             .map(|(username, password)| SmtpCredentials { username: username.into(), password: password.into() }),
-        connect_timeout: properties.interval("finds.mail.smtp.connect-timeout", 5 * SECOND)?,
-        read_timeout: properties.interval("finds.mail.smtp.read-timeout", 10 * SECOND)?,
+        connect_timeout: variables.interval("FINDS_MAIL_SMTP_CONNECT_TIMEOUT", 5 * SECOND)?,
+        read_timeout: variables.interval("FINDS_MAIL_SMTP_READ_TIMEOUT", 10 * SECOND)?,
     })
 }
 
-fn ses(properties: &Properties) -> Result<SesSettings, SettingsError> {
-    let region = properties.text("finds.mail.ses.region", "FINDS_MAIL_SES_REGION");
+fn ses(variables: &Variables) -> Result<SesSettings, SettingsError> {
+    let region = variables.text("FINDS_MAIL_SES_REGION");
     Ok(SesSettings {
-        region: region.ok_or(SettingsError::new("finds.mail.ses.region", "is required"))?.to_owned(),
-        configuration_set: properties.text("finds.mail.ses.configuration-set", "").map(str::to_owned),
+        region: region.ok_or(SettingsError::new("FINDS_MAIL_SES_REGION", "is required"))?.to_owned(),
+        configuration_set: variables.text("FINDS_MAIL_SES_CONFIGURATION_SET").map(str::to_owned),
     })
 }
 
-fn crypto(properties: &Properties, discards: bool) -> Result<AesGcmMailPayloadCrypto, SettingsError> {
-    let active = properties.number("finds.mail.active-key-version", "FINDS_MAIL_ACTIVE_KEY_VERSION", 1)?;
+fn crypto(variables: &Variables, discards: bool) -> Result<AesGcmMailPayloadCrypto, SettingsError> {
+    let active = variables.number("FINDS_MAIL_ACTIVE_KEY_VERSION", 1)?;
     let mut keys = BTreeMap::new();
-    for (version, encoded) in properties.versioned(RETAINED_KEYS)? {
+    for (version, encoded) in variables.versioned(RETAINED_KEYS)? {
         keys.insert(version, decode_key(encoded, RETAINED_KEYS)?);
     }
     require(!keys.contains_key(&active), RETAINED_KEYS, "must not contain the active key version")?;
-    let key = match properties.text(ENCRYPTION_KEY, "FINDS_MAIL_ENCRYPTION_KEY") {
+    let key = match variables.text(ENCRYPTION_KEY) {
         Some(encoded) => decode_key(encoded, ENCRYPTION_KEY)?,
         None => {
             require(discards, ENCRYPTION_KEY, "An external 256-bit mail encryption key is required")?;
@@ -135,7 +135,7 @@ fn crypto(properties: &Properties, discards: bool) -> Result<AesGcmMailPayloadCr
     };
     keys.insert(active, key);
     AesGcmMailPayloadCrypto::new(active, keys)
-        .map_err(|error| SettingsError::new("finds.mail.active-key-version", error.0))
+        .map_err(|error| SettingsError::new("FINDS_MAIL_ACTIVE_KEY_VERSION", error.0))
 }
 
 fn decode_key(encoded: &str, setting: &str) -> Result<Zeroizing<[u8; 32]>, SettingsError> {
@@ -144,28 +144,28 @@ fn decode_key(encoded: &str, setting: &str) -> Result<Zeroizing<[u8; 32]>, Setti
     bytes.as_slice().try_into().map(Zeroizing::new).map_err(|_| invalid())
 }
 
-fn retry(properties: &Properties) -> Result<RetryPolicy, SettingsError> {
-    let attempts = properties.number("finds.mail.retry.max-attempts", "", 3)?;
-    require((1..=10).contains(&attempts), "finds.mail.retry.max-attempts", "must be between 1 and 10")?;
-    let maximum = properties.duration("finds.mail.retry.maximum-delay", SECOND)?;
-    require(maximum <= MINUTE, "finds.mail.retry.maximum-delay", "must not exceed 1m")?;
-    let initial = properties.duration("finds.mail.retry.initial-delay", Duration::from_millis(100))?;
-    let jitter = properties.number("finds.mail.retry.jitter-ratio", "", 0.2)?;
+fn retry(variables: &Variables) -> Result<RetryPolicy, SettingsError> {
+    let attempts = variables.number("FINDS_MAIL_RETRY_MAX_ATTEMPTS", 3)?;
+    require((1..=10).contains(&attempts), "FINDS_MAIL_RETRY_MAX_ATTEMPTS", "must be between 1 and 10")?;
+    let maximum = variables.duration("FINDS_MAIL_RETRY_MAXIMUM_DELAY", SECOND)?;
+    require(maximum <= MINUTE, "FINDS_MAIL_RETRY_MAXIMUM_DELAY", "must not exceed 1m")?;
+    let initial = variables.duration("FINDS_MAIL_RETRY_INITIAL_DELAY", Duration::from_millis(100))?;
+    let jitter = variables.number("FINDS_MAIL_RETRY_JITTER_RATIO", 0.2)?;
     RetryPolicy::new(attempts, initial, maximum, jitter)
-        .map_err(|error| SettingsError::new("finds.mail.retry", error.0))
+        .map_err(|error| SettingsError::new("FINDS_MAIL_RETRY", error.0))
 }
 
-fn dispatch(properties: &Properties) -> Result<DispatchPolicy, SettingsError> {
+fn dispatch(variables: &Variables) -> Result<DispatchPolicy, SettingsError> {
     let default = DispatchSettings::default();
-    let host = properties.text("hostname", "HOSTNAME").unwrap_or("local");
-    let owner = properties.text("finds.mail.dispatch.owner", "FINDS_MAIL_LEASE_OWNER");
+    let host = variables.text("HOSTNAME").unwrap_or("local");
+    let owner = variables.text("FINDS_MAIL_LEASE_OWNER");
     DispatchPolicy::new(DispatchSettings {
         owner: owner.map_or_else(|| format!("{host}-mail"), str::to_owned),
-        batch_size: properties.number("finds.mail.dispatch.batch-size", "", default.batch_size)?,
-        lease_duration: properties.duration("finds.mail.dispatch.lease-duration", default.lease_duration)?,
-        send_timeout: properties.duration("finds.mail.dispatch.send-timeout", default.send_timeout)?,
-        max_attempts: properties.number("finds.mail.dispatch.max-attempts", "", default.max_attempts)?,
-        retry_delays: properties.durations("finds.mail.dispatch.retry-delays", &default.retry_delays)?,
+        batch_size: variables.number("FINDS_MAIL_DISPATCH_BATCH_SIZE", default.batch_size)?,
+        lease_duration: variables.duration("FINDS_MAIL_DISPATCH_LEASE_DURATION", default.lease_duration)?,
+        send_timeout: variables.duration("FINDS_MAIL_DISPATCH_SEND_TIMEOUT", default.send_timeout)?,
+        max_attempts: variables.number("FINDS_MAIL_DISPATCH_MAX_ATTEMPTS", default.max_attempts)?,
+        retry_delays: variables.durations("FINDS_MAIL_DISPATCH_RETRY_DELAYS", &default.retry_delays)?,
     })
-    .map_err(|error| SettingsError::new("finds.mail.dispatch", error.0))
+    .map_err(|error| SettingsError::new("FINDS_MAIL_DISPATCH", error.0))
 }

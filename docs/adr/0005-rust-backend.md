@@ -8,7 +8,7 @@ Accepted on 2026-12-30. Supersedes the jOOQ, Flyway and Testcontainers parts of
 ## Context
 
 The backend was written in Kotlin on Spring Boot. It moves to Rust as a whole,
-while the frontend, deployed databases, and clients must not notice.
+while deployed databases, Passkeys, and the GraphQL API must keep working.
 
 ## Decision
 
@@ -27,6 +27,11 @@ while the frontend, deployed databases, and clients must not notice.
 - Expected failures are enums in `Result`, matched exhaustively.
 - PostgreSQL tests use the server named by `FINDS_TEST_DATABASE_URL`, with one
   database for each test.
+
+- Settings come only from environment variables, each with one name, and
+  `FINDS_ENV` selects `production` or `development`. Spring's names, profiles,
+  `jdbc:` URLs, `/actuator` and `/login/webauthn` paths, and `JSESSIONID` cookie
+  are not supported.
 
 ## Consequences
 

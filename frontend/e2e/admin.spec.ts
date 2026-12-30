@@ -150,7 +150,7 @@ test('recent authentication resumes the confirmed crawl with the same input and 
   let authenticated = false;
   const inputs: any[] = [];
   await page.route('**/webauthn/authenticate/options', route => route.fulfill({ json: { challenge: 'AQIDBA', rpId: 'localhost', userVerification: 'required', allowCredentials: [] } }));
-  await page.route('**/login/webauthn', route => { authenticated = true; return route.fulfill({ json: { authenticated: true } }); });
+  await page.route('**/webauthn/authenticate', route => { authenticated = true; return route.fulfill({ json: { authenticated: true } }); });
   await page.route('**/graphql', route => {
     const body = route.request().postDataJSON();
     if (body.operationName !== 'AdminOperationsTriggerMutation') return route.continue();

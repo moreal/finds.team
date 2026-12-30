@@ -47,7 +47,7 @@ async fn add_site(server: &Server, index: usize) {
 
 #[tokio::test]
 async fn due_sites_are_crawled_once_and_a_failed_selection_shows_in_health() {
-    let server = Server::with_settings(&["finds.crawl.scan-interval=300ms", "finds.crawl.dispatch-limit=2"]).await;
+    let server = Server::with_settings(&["FINDS_CRAWL_SCAN_INTERVAL=300ms", "FINDS_CRAWL_DISPATCH_LIMIT=2"]).await;
     let mut browser = Browser::without_session(&server);
     for index in 0..3 {
         add_site(&server, index).await;
@@ -57,10 +57,10 @@ async fn due_sites_are_crawled_once_and_a_failed_selection_shows_in_health() {
     assert_eq!(server.count("crawl_runs").await, 3);
 
     server.execute("ALTER TABLE career_sites RENAME TO career_sites_gone").await;
-    wait_until(async || browser.clone().get("/actuator/health").await.status == StatusCode::SERVICE_UNAVAILABLE).await;
-    assert_eq!(browser.get("/actuator/health/liveness").await.status, StatusCode::OK);
+    wait_until(async || browser.clone().get("/health/ready").await.status == StatusCode::SERVICE_UNAVAILABLE).await;
+    assert_eq!(browser.get("/health/live").await.status, StatusCode::OK);
     server.execute("ALTER TABLE career_sites_gone RENAME TO career_sites").await;
-    wait_until(async || browser.clone().get("/actuator/health").await.status == StatusCode::OK).await;
+    wait_until(async || browser.clone().get("/health/ready").await.status == StatusCode::OK).await;
 }
 
 async fn wait_until(condition: impl AsyncFn() -> bool) {

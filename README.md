@@ -14,7 +14,7 @@ docker compose up -d postgres
 docker compose run --rm postgres-roles
 nix develop
 cd backend
-SPRING_PROFILES_ACTIVE=dev FINDS_MAIL_RECORDING=true cargo run -p bootstrap
+FINDS_ENV=development FINDS_MAIL_RECORDING=true cargo run -p bootstrap
 ```
 
 ### Frontend workspace
@@ -70,9 +70,8 @@ default. Its operational endpoints are:
 
 ```text
 POST /graphql
-GET  /actuator/health
-GET  /actuator/health/readiness
-GET  /actuator/health/liveness
+GET  /health/ready
+GET  /health/live
 ```
 
 A small GraphQL smoke query is:
@@ -104,7 +103,7 @@ docker compose down
 The opt-in `app` Compose profile builds the Rust backend and TanStack Start
 production images and exposes one Caddy origin at `http://127.0.0.1:8080`:
 
-The backend explicitly uses the `dev` profile and recording mail for this
+The backend explicitly uses `FINDS_ENV=development` and recording mail for this
 local topology; it sends no external mail. External deployments must supply the
 production mail settings described below.
 
@@ -113,7 +112,7 @@ docker compose --profile app up -d --build
 FINDS_PUBLIC_ORIGIN=http://127.0.0.1:8080 pnpm --dir frontend test:production
 ```
 
-Caddy sends `/graphql`, `/auth/*`, `/webauthn/*`, and `/login/webauthn` directly to the backend and
+Caddy sends `/graphql`, `/auth/*` and `/webauthn/*` directly to the backend and
 sends every other path to the Start production server. The browser therefore
 uses relative `/graphql` requests without CORS, while Start SSR alone receives
 `FINDS_INTERNAL_GRAPHQL_URL=http://backend:8080/graphql`. The backend and
@@ -156,19 +155,19 @@ docker compose -f compose.yaml -f compose.https.yaml exec -T proxy cat /data/cad
 Trust that development CA in your browser/OS before opening the site. Only the
 public root certificate is exported. The proxy runs unprivileged and keeps its
 development CA in memory-backed storage, so recreating it requires trusting a new
-root. Do not use this override or local profiles in production.
+root. Do not use this override or `FINDS_ENV=development` in production.
 If port 8443 is occupied, set `FINDS_TLS_PORT` on both Compose commands and use
 that port in the browser; the override also sets the matching backend origin.
 
 Production startup requires `FINDS_WEBAUTHN_RP_ID`, exact HTTPS
 `FINDS_WEBAUTHN_ORIGINS` (comma-separated), and externally injected
-`finds.security.hash-keys.<version>` values (Base64 random keys of at least 32
+`FINDS_SECURITY_HASH_KEYS_<version>` values (Base64 random keys of at least 32
 bytes). Set `FINDS_IDENTITY_HASH_VERSION` to an available positive version and
 retain old versions while stored challenges/recovery proofs remain valid. The
-adapter derives independent HMAC keys for each identity purpose. Only an explicit
-`dev` or `test` profile allows temporary in-memory keys and the local RP/origin
-defaults; adding a production profile disables these defaults.
-Keep `finds.security.command-scope-hash-version` (default `1`) and its key stable
+adapter derives independent HMAC keys for each identity purpose. Only
+`FINDS_ENV=development` allows temporary in-memory keys and the local RP/origin
+defaults.
+Keep `FINDS_SECURITY_COMMAND_SCOPE_HASH_VERSION` (default `1`) and its key stable
 through the command retention window when rotating the active proof-hash key.
 Each minute, maintenance removes at most 100 restricted sessions after their
 24-hour replay window and 100 authentication challenges after expiry plus 24
@@ -242,9 +241,9 @@ Recording mode has no public inbox or OTP-reading HTTP endpoint and never logs
 codes. Automated lifecycle tests read the recording transport directly after
 the real encrypted outbox dispatcher runs. For manual enrollment, use a local
 SMTP capture server: disable `FINDS_MAIL_RECORDING`, enable SMTP, configure its
-host/port, and explicitly select `finds.mail.smtp.tls=NONE` only for that trusted
+host/port, and explicitly select `FINDS_MAIL_SMTP_TLS=NONE` only for that trusted
 local relay. Supply an external 32-byte AES key via `FINDS_MAIL_ENCRYPTION_KEY`
-even under `dev` when SMTP is enabled. Read the OTP in the capture server's inbox;
+even in development when SMTP is enabled. Read the OTP in the capture server's inbox;
 no production mailbox, SMTP credentials, or production secrets are needed.
 Keep using `localhost` in the browser: `127.0.0.1` is a different WebAuthn RP/origin.
 
@@ -276,15 +275,16 @@ session. The certificate is never written to disk, and the browser is closed whe
 the test ends.
 The ordinary backend gate does not require Node or a browser installation.
 
-Defaults live in `backend/bootstrap/src/settings`. Every `finds.*` property below
-can be given as an environment variable (`finds.crawl.lease-owner` becomes
-`FINDS_CRAWL_LEASE_OWNER`) or as an argument (`--finds.crawl.lease-owner=a`).
-Database URLs may use the `jdbc:postgresql:` or the `postgresql:` form. `RUST_LOG`
-sets the log level. The most commonly deployed overrides are:
+Defaults live in `backend/bootstrap/src/settings`. The backend
+reads environment variables only, each under exactly one name, and refuses
+command-line arguments. Durations need a unit: `100ms`, `5s`, `15m`, `6h` or `1d`.
+`RUST_LOG` sets the log level. The most commonly deployed overrides are:
 
 | Environment variable | Purpose | Default |
 |---|---|---|
-| `FINDS_DB_URL` | PostgreSQL URL | `jdbc:postgresql://localhost:55432/finds_team` |
+| `FINDS_ENV` | `production` or `development` | `production` |
+| `FINDS_PORT` | HTTP port | `8080` |
+| `FINDS_DB_URL` | PostgreSQL URL | `postgresql://localhost:55432/finds_team` |
 | `FINDS_DB_PORT` | Compose host port | `55432` |
 | `FINDS_DB_USER` | Runtime PostgreSQL user | `finds_app` |
 | `FINDS_DB_PASSWORD` | Runtime PostgreSQL password | `finds` (development only) |
@@ -299,8 +299,8 @@ sets the log level. The most commonly deployed overrides are:
 | `FINDS_LEASE_OWNER` | Unique database lease owner | container hostname, then `local` |
 
 Durations, concurrency, retry backoff, close grace, sitemap bounds, response
-limits, and the GraphQL body limit are configuration properties under
- `finds.source`, `finds.crawl`, and `finds.graphql`.
+limits, and the GraphQL body limit are variables starting with
+`FINDS_SOURCE_`, `FINDS_CRAWL_`, and `FINDS_GRAPHQL_`.
 
 ### Verification mail
 
@@ -311,29 +311,27 @@ external AES-256 key. Inject a Base64-encoded 32-byte random key through
 Set `FINDS_MAIL_SENDER` to the verified sending address.
 
 Enable SMTP using `FINDS_MAIL_SMTP_ENABLED=true`, `FINDS_MAIL_SMTP_HOST`, and
-`FINDS_MAIL_SMTP_PORT`. Credentials bind through `finds.mail.smtp.username` and
-`finds.mail.smtp.password` (environment variables
-`FINDS_MAIL_SMTP_USERNAME` and `FINDS_MAIL_SMTP_PASSWORD`). TLS defaults to required
-STARTTLS; `finds.mail.smtp.tls=IMPLICIT` selects implicit TLS, and `NONE` is an
+`FINDS_MAIL_SMTP_PORT`. Credentials are `FINDS_MAIL_SMTP_USERNAME` and
+`FINDS_MAIL_SMTP_PASSWORD`. TLS defaults to required
+STARTTLS; `FINDS_MAIL_SMTP_TLS=IMPLICIT` selects implicit TLS, and `NONE` is an
 explicit trusted-local-relay setting. Enable SES using
 `FINDS_MAIL_SES_ENABLED=true` and `FINDS_MAIL_SES_REGION`; SES uses the default AWS
-credential chain. `finds.mail.ses.configuration-set` is optional.
+credential chain. `FINDS_MAIL_SES_CONFIGURATION_SET` is optional.
 
-Provider `priority` values under `finds.mail.smtp` and `finds.mail.ses` determine
+`FINDS_MAIL_SMTP_PRIORITY` and `FINDS_MAIL_SES_PRIORITY` determine provider
 order (larger first, defaults 100 and 50). Each provider has bounded retries under
-`finds.mail.retry`; only definite temporary rejection permits retry or fallback.
-`finds.mail.dispatch` configures the batch, lease, total send timeout, maximum
+`FINDS_MAIL_RETRY_*`; only definite temporary rejection permits retry or fallback.
+`FINDS_MAIL_DISPATCH_*` configures the batch, lease, total send timeout, maximum
 outbox attempts and retry delays. The lease must exceed the send timeout by at
 least five seconds. SMTP also has connect/read timeouts. Expiry is checked before
 every provider attempt. An ambiguous send or recovered lease is held until expiry,
 because neither SMTP Message-ID nor SES tags guarantee deduplication.
 
-On key rotation, keep old Base64 keys in `finds.mail.retained-keys` keyed by their
-integer version until all outbox payloads for those versions expire or are
-redacted. The active version must not also appear in this map. Explicit `dev` or
-`test` with `FINDS_MAIL_RECORDING=true` may use an ephemeral in-memory key; queued
+On key rotation, keep old Base64 keys in `FINDS_MAIL_RETAINED_KEYS_<version>` until all outbox payloads for those versions expire or are
+redacted. The active version must not also appear there. `FINDS_ENV=development`
+with `FINDS_MAIL_RECORDING=true` may use an ephemeral in-memory key; queued
 development mail cannot survive a restart unless a stable external key is supplied.
-Recording cannot be combined with `production`/`prod` or an enabled real provider.
+Recording cannot be combined with `FINDS_ENV=production` or an enabled real provider.
 Delivery logs contain only categorical outcomes, provider names, latency and queue age.
 
 ### Database roles and existing volumes
@@ -359,9 +357,9 @@ deployments using different login names must provision equivalent ownership
 and grants themselves; the bundled SQL provisions `finds_migrator` and
 `finds_app`. Future migrations must explicitly grant their runtime privileges.
 
-Set `SPRING_PROFILES_ACTIVE=production` (or `prod`) in deployed environments;
-startup rejects equal runtime and migrator usernames. The local app Compose
-profile uses `dev` with recording mail and still supplies distinct database roles.
+Deployed environments run with `FINDS_ENV=production`, the default; startup then
+rejects equal runtime and migrator usernames. The local app Compose profile uses
+`development` with recording mail and still supplies distinct database roles.
 The runtime login has read/insert permission only on
 the audit and security ledgers, no ownership or role membership, and no schema
 CREATE permission. It cannot change migration history, disable triggers, or
@@ -370,7 +368,7 @@ credential and must not be used for application queries.
 
 Ordinary command request rows expire after 24 hours; `AUDIT` retention has no
 ordinary expiration. Scheduled maintenance runs every minute (override
-`finds.audit.maintenance-interval`), deleting at most 100 expired ordinary
+`FINDS_AUDIT_MAINTENANCE_INTERVAL`), deleting at most 100 expired ordinary
 requests per invocation. It also closes at most 100 abandoned crawl runs as
 `LEASE_EXPIRED` after their lease window, provided no matching live lease
 remains. It never fetches sources, replays a reserved run, or removes a newer
@@ -383,9 +381,7 @@ queries use the existing SELECT grant; no audit edit or delete API is exposed.
 
 Identity denials write categorical security events without request bodies or
 authentication material. If that independent write fails, the HTTP boundary
-preserves its denial status and increments
-`finds.security.events{outcome=write_failed,action=...}` with a categorical
-warning. Alert on any increase: authorization remains denied, but security
+preserves its denial status and logs a categorical warning. Alert on it: authorization remains denied, but security
 history is degraded and the failed event is not retried. Administrator command
 denials retain their stricter event-store failure propagation.
 

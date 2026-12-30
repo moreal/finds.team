@@ -14,9 +14,9 @@ async fn enrollment_login_and_recovery_replace_every_old_credential_and_session(
     let server = Server::start().await;
     let email = new_email();
     let mut browser = server.browser().await;
-    let before = browser.cookie("JSESSIONID").unwrap().to_owned();
+    let before = browser.cookie("__Host-finds-session").unwrap().to_owned();
     browser.prove_address(&server, "enrollment", &email, None).await;
-    assert_ne!(browser.cookie("JSESSIONID").unwrap(), before);
+    assert_ne!(browser.cookie("__Host-finds-session").unwrap(), before);
     assert_eq!(browser.get("/auth/session").await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(browser.graphql("{ viewer { user { id } } }").await.status, StatusCode::FORBIDDEN);
 
@@ -34,10 +34,10 @@ async fn enrollment_login_and_recovery_replace_every_old_credential_and_session(
     browser.idempotency_key = Uuid::new_v4();
     assert_eq!(browser.post("/webauthn/register", &first).await.status, StatusCode::UNAUTHORIZED);
 
-    let restricted = browser.cookie("JSESSIONID").unwrap().to_owned();
+    let restricted = browser.cookie("__Host-finds-session").unwrap().to_owned();
     let restricted_csrf = browser.csrf.clone();
     browser.login(&mut old).await;
-    assert_ne!(browser.cookie("JSESSIONID").unwrap(), restricted);
+    assert_ne!(browser.cookie("__Host-finds-session").unwrap(), restricted);
     let session = browser.get("/auth/session").await.json();
     assert_eq!((&session["authenticated"], &session["roles"]), (&json!(true), &json!(["USER"])));
     let mut stale = browser.clone();
@@ -55,7 +55,7 @@ async fn enrollment_login_and_recovery_replace_every_old_credential_and_session(
     assert_eq!(browser.get("/auth/session").await.status, StatusCode::UNAUTHORIZED);
     let options = recovering.login_options().await;
     old.count += 1;
-    let refused = recovering.post("/login/webauthn", &old.assert(&options)).await;
+    let refused = recovering.post("/webauthn/authenticate", &old.assert(&options)).await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     recovering.login(&mut new).await;
 }
@@ -77,22 +77,25 @@ async fn failed_logins_change_nothing_and_are_recorded() {
     for forge in forgeries {
         let mut credential = authenticator.assert(&options);
         forge(&mut credential);
-        let response = browser.post("/login/webauthn", &credential).await;
+        let response = browser.post("/webauthn/authenticate", &credential).await;
         assert_eq!(response.status, StatusCode::UNAUTHORIZED);
         assert_eq!(response.json()["detail"], "Passkey ceremony rejected");
     }
     let mut other = server.browser().await;
     other.login_options().await;
-    assert_eq!(other.post("/login/webauthn", &authenticator.assert(&options)).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        other.post("/webauthn/authenticate", &authenticator.assert(&options)).await.status,
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(server.events().await, ["identity.webauthn_failed"; 7]);
     assert_eq!(server.scalar::<i64>("SELECT signature_count FROM passkey_credentials").await, 0);
     assert_eq!(server.count("user_sessions").await, 0);
 
     let accepted = authenticator.assert(&options);
-    assert_eq!(browser.post("/login/webauthn", &accepted).await.status, StatusCode::OK);
+    assert_eq!(browser.post("/webauthn/authenticate", &accepted).await.status, StatusCode::OK);
     assert_eq!(server.scalar::<i64>("SELECT signature_count FROM passkey_credentials").await, 5);
     browser.refresh_csrf().await;
-    assert_eq!(browser.post("/login/webauthn", &accepted).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(browser.post("/webauthn/authenticate", &accepted).await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(server.events().await.last().unwrap(), "identity.challenge_replay");
 }
 
@@ -102,7 +105,10 @@ async fn challenges_expire_after_five_minutes() {
     let (mut browser, authenticator, _) = server.enroll(&new_email()).await;
     let options = browser.login_options().await;
     server.advance(5 * MINUTE);
-    assert_eq!(browser.post("/login/webauthn", &authenticator.assert(&options)).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        browser.post("/webauthn/authenticate", &authenticator.assert(&options)).await.status,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[tokio::test]
@@ -113,7 +119,7 @@ async fn parallel_submissions_of_one_assertion_have_one_winner() {
     let credential = authenticator.assert(&options);
     let submissions = std::array::from_fn::<_, 8, _>(|_| {
         let (mut browser, credential) = (browser.clone(), credential.clone());
-        tokio::spawn(async move { browser.post("/login/webauthn", &credential).await.status })
+        tokio::spawn(async move { browser.post("/webauthn/authenticate", &credential).await.status })
     });
     let mut accepted = 0;
     for submission in submissions {
@@ -151,7 +157,7 @@ async fn logout_revokes_once_and_can_be_retried_after_a_failure() {
 
     let mut other_tab = browser.clone();
     assert_eq!(browser.post("/auth/logout", &json!({})).await.status, StatusCode::NO_CONTENT);
-    assert_eq!(browser.cookie("JSESSIONID"), Some(""));
+    assert_eq!(browser.cookie("__Host-finds-session"), Some(""));
     assert_eq!(server.count("user_sessions WHERE revoked_at IS NOT NULL").await, 1);
     assert_eq!(other_tab.get("/auth/session").await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(other_tab.post("/auth/logout", &json!({})).await.status, StatusCode::FORBIDDEN);
@@ -176,7 +182,7 @@ async fn a_failed_registration_commits_nothing_and_can_be_retried() {
 async fn an_additional_passkey_keeps_the_login_and_every_retry_is_harmless() {
     let server = Server::start().await;
     let (mut browser, _) = server.sign_in(&new_email()).await;
-    let session = browser.cookie("JSESSIONID").unwrap().to_owned();
+    let session = browser.cookie("__Host-finds-session").unwrap().to_owned();
     let key = Uuid::new_v4();
     assert_eq!(browser.begin(key).await, StatusCode::OK);
     assert_eq!(browser.begin(key).await, StatusCode::OK);
@@ -192,7 +198,7 @@ async fn an_additional_passkey_keeps_the_login_and_every_retry_is_harmless() {
     let completed = browser.post("/webauthn/register", &body).await.json();
     assert!(completed["passkeyId"].is_string() && completed.get("recoveryCode").is_none());
     assert_eq!(browser.post("/webauthn/register", &body).await.json(), completed);
-    assert_eq!(browser.cookie("JSESSIONID").unwrap(), session);
+    assert_eq!(browser.cookie("__Host-finds-session").unwrap(), session);
     assert_eq!(browser.graphql("{ viewer { user { id } } }").await.status, StatusCode::OK);
     assert_eq!(browser.begin(key).await, StatusCode::FORBIDDEN);
     assert_eq!(server.count("passkey_credentials").await, 2);

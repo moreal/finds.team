@@ -41,13 +41,13 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      FINDS_DB_URL: jdbc:postgresql://postgres:5432/finds_team
+      FINDS_DB_URL: postgresql://postgres:5432/finds_team
       FINDS_DB_USER: finds_app
       FINDS_DB_PASSWORD: ${FINDS_DB_PASSWORD:-finds}
       FINDS_MIGRATION_DB_USER: finds_migrator
       FINDS_MIGRATION_DB_PASSWORD: ${FINDS_MIGRATION_DB_PASSWORD:-finds}
       # This Compose profile is explicitly local development: no external mail is sent.
-      SPRING_PROFILES_ACTIVE: dev
+      FINDS_ENV: development
       FINDS_MAIL_RECORDING: "true"
     depends_on:
       postgres:
@@ -55,7 +55,7 @@ services:
       postgres-roles:
         condition: service_completed_successfully
     healthcheck:
-      test: [CMD-SHELL, "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health/ready]
       interval: 3s
       timeout: 3s
       retries: 20

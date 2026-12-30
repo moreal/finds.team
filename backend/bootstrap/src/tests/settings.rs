@@ -5,28 +5,27 @@ use base64::engine::general_purpose::STANDARD;
 use finds_application::ports::{IdentityHashPurpose, IdentityHashes, InitialRolePolicy};
 use finds_domain::identity::{EmailAddress, UserRole};
 
-use crate::settings::{Properties, ProviderSettings, Settings, SettingsError};
+use super::support::variables;
+use crate::settings::{ProviderSettings, Settings, SettingsError};
 
-fn load(arguments: &[&str]) -> Result<Settings, SettingsError> {
-    Settings::load(&Properties::new(arguments.iter().map(|argument| argument.to_string()), []).unwrap())
+fn load(assignments: &[&str]) -> Result<Settings, SettingsError> {
+    Settings::load(&variables(assignments.iter().copied()))
 }
 
 fn production(changes: &[&str]) -> Result<Settings, SettingsError> {
     let key = STANDARD.encode([7; 32]);
     let base = [
-        "--spring.profiles.active=production".to_owned(),
-        "--finds.mail.smtp.enabled=true".to_owned(),
-        "--finds.mail.smtp.host=smtp.example.test".to_owned(),
-        format!("--finds.mail.encryption-key={key}"),
-        "--finds.security.rp-id=finds.team".to_owned(),
-        "--finds.security.allowed-origins=https://finds.team".to_owned(),
-        format!("--finds.security.hash-keys.1={key}"),
+        "FINDS_MAIL_SMTP_ENABLED=true".to_owned(),
+        "FINDS_MAIL_SMTP_HOST=smtp.example.test".to_owned(),
+        format!("FINDS_MAIL_ENCRYPTION_KEY={key}"),
+        "FINDS_WEBAUTHN_RP_ID=finds.team".to_owned(),
+        "FINDS_WEBAUTHN_ORIGINS=https://finds.team".to_owned(),
+        format!("FINDS_SECURITY_HASH_KEYS_1={key}"),
     ];
-    let arguments = base.into_iter().chain(changes.iter().map(|change| format!("--{change}")));
-    Settings::load(&Properties::new(arguments, []).unwrap())
+    Settings::load(&variables(base.iter().map(String::as_str).chain(changes.iter().copied())))
 }
 
-const DEVELOPMENT: [&str; 2] = ["--spring.profiles.active=dev", "--finds.mail.recording=true"];
+const DEVELOPMENT: [&str; 2] = ["FINDS_ENV=development", "FINDS_MAIL_RECORDING=true"];
 
 #[test]
 fn development_starts_with_bounded_defaults() {
@@ -48,27 +47,28 @@ fn development_starts_with_bounded_defaults() {
 #[test]
 fn invalid_crawl_source_and_http_settings_are_rejected() {
     for invalid in [
-        "finds.source.contact-url=mailto:operator@example.com",
-        "finds.crawl.scan-interval=0s",
-        "finds.crawl.dispatch-limit=1001",
-        "finds.crawl.global-concurrency=0",
-        "finds.crawl.close-after-misses=0",
-        "finds.crawl.retry-delays=5m,1m",
-        "finds.crawl.lease-duration=0s",
-        "finds.graphql.maximum-request-bytes=100",
-        "server.port=65536",
-        "spring.datasource.url=jdbc:mysql://localhost/finds",
+        "FINDS_CONTACT_URL=mailto:operator@example.com",
+        "FINDS_CRAWL_SCAN_INTERVAL=0s",
+        "FINDS_CRAWL_DISPATCH_LIMIT=1001",
+        "FINDS_CRAWL_GLOBAL_CONCURRENCY=0",
+        "FINDS_CRAWL_CLOSE_AFTER_MISSES=0",
+        "FINDS_CRAWL_RETRY_DELAYS=5m,1m",
+        "FINDS_CRAWL_LEASE_DURATION=0s",
+        "FINDS_GRAPHQL_MAXIMUM_REQUEST_BYTES=100",
+        "FINDS_PORT=65536",
+        "FINDS_DB_URL=mysql://localhost/finds",
+        "FINDS_DB_URL=jdbc:postgresql://localhost/finds",
     ] {
         assert!(production(&[invalid]).is_err(), "{invalid}");
     }
 }
 
 #[test]
-fn recording_mail_requires_an_exclusive_local_profile() {
-    for profile in ["production", "dev,production", "prod", "dev,prod", "", "staging"] {
-        assert!(load(&[&format!("--spring.profiles.active={profile}"), DEVELOPMENT[1]]).is_err(), "{profile}");
+fn recording_mail_requires_an_exclusive_development_environment() {
+    for environment in ["production", "", "staging", "dev", "development,production"] {
+        assert!(load(&[&format!("FINDS_ENV={environment}"), DEVELOPMENT[1]]).is_err(), "{environment}");
     }
-    let with_smtp = [DEVELOPMENT[0], DEVELOPMENT[1], "--finds.mail.smtp.enabled=true", "--finds.mail.smtp.host=x"];
+    let with_smtp = [DEVELOPMENT[0], DEVELOPMENT[1], "FINDS_MAIL_SMTP_ENABLED=true", "FINDS_MAIL_SMTP_HOST=x"];
     assert!(load(&with_smtp).is_err());
     assert!(matches!(load(&DEVELOPMENT).unwrap().mail.providers, ProviderSettings::Discard));
 }
@@ -80,54 +80,51 @@ async fn start_mail(changes: &[&str]) -> Result<(), crate::StartError> {
 
 #[tokio::test]
 async fn production_mail_settings_fail_closed() {
-    assert!(production(&["finds.mail.active-key-version=2", "finds.mail.retained-keys.1="]).is_ok());
+    assert!(production(&["FINDS_MAIL_ACTIVE_KEY_VERSION=2", "FINDS_MAIL_RETAINED_KEYS_1="]).is_ok());
     let key = STANDARD.encode([9; 32]);
-    let retained = format!("finds.mail.retained-keys.1={key}");
-    assert!(production(&["finds.mail.active-key-version=2", &retained]).is_ok());
+    let retained = format!("FINDS_MAIL_RETAINED_KEYS_1={key}");
+    assert!(production(&["FINDS_MAIL_ACTIVE_KEY_VERSION=2", &retained]).is_ok());
     assert!(production(&[&retained]).is_err());
     for invalid in [
-        "finds.mail.smtp.enabled=false",
-        "finds.mail.encryption-key=",
-        "finds.mail.encryption-key=private-secret-value",
-        "finds.mail.active-key-version=0",
-        "finds.mail.sender=bad-address",
-        "finds.mail.smtp.port=0",
-        "finds.mail.smtp.host=",
-        "finds.mail.smtp.tls=OPTIONAL",
-        "finds.mail.retry.max-attempts=0",
-        "finds.mail.retry.max-attempts=1000",
-        "finds.mail.retry.initial-delay=-1s",
-        "finds.mail.retry.maximum-delay=0s",
-        "finds.mail.retry.jitter-ratio=2",
-        "finds.mail.scan-interval=0s",
-        "finds.mail.dispatch.batch-size=0",
-        "finds.mail.dispatch.send-timeout=0s",
-        "finds.mail.dispatch.lease-duration=1s",
-        "finds.mail.dispatch.max-attempts=0",
-        "finds.mail.smtp.username=only-user",
-        "finds.mail.ses.enabled=true",
+        "FINDS_MAIL_SMTP_ENABLED=false",
+        "FINDS_MAIL_ENCRYPTION_KEY=",
+        "FINDS_MAIL_ENCRYPTION_KEY=private-secret-value",
+        "FINDS_MAIL_ACTIVE_KEY_VERSION=0",
+        "FINDS_MAIL_SENDER=bad-address",
+        "FINDS_MAIL_SMTP_PORT=0",
+        "FINDS_MAIL_SMTP_HOST=",
+        "FINDS_MAIL_SMTP_TLS=OPTIONAL",
+        "FINDS_MAIL_RETRY_MAX_ATTEMPTS=0",
+        "FINDS_MAIL_RETRY_MAX_ATTEMPTS=1000",
+        "FINDS_MAIL_RETRY_INITIAL_DELAY=-1s",
+        "FINDS_MAIL_RETRY_MAXIMUM_DELAY=0s",
+        "FINDS_MAIL_RETRY_JITTER_RATIO=2",
+        "FINDS_MAIL_SCAN_INTERVAL=0s",
+        "FINDS_MAIL_DISPATCH_BATCH_SIZE=0",
+        "FINDS_MAIL_DISPATCH_SEND_TIMEOUT=0s",
+        "FINDS_MAIL_DISPATCH_LEASE_DURATION=1s",
+        "FINDS_MAIL_DISPATCH_MAX_ATTEMPTS=0",
+        "FINDS_MAIL_SMTP_USERNAME=only-user",
+        "FINDS_MAIL_SES_ENABLED=true",
     ] {
         let error = start_mail(&[invalid]).await.err().unwrap_or_else(|| panic!("{invalid} was accepted"));
         assert!(!error.to_string().contains("private-secret-value"));
     }
     let same_priority =
-        ["finds.mail.ses.enabled=true", "finds.mail.ses.region=eu-west-1", "finds.mail.ses.priority=100"];
+        ["FINDS_MAIL_SES_ENABLED=true", "FINDS_MAIL_SES_REGION=eu-west-1", "FINDS_MAIL_SES_PRIORITY=100"];
     assert!(production(&same_priority).is_err());
     assert!(production(&same_priority[..2]).is_ok());
 }
 
 #[test]
 fn production_requires_separate_database_roles() {
-    for profile in ["prod", "production", "dev,prod"] {
-        let shared = [&*format!("spring.profiles.active={profile}"), "spring.flyway.user=finds_app"];
-        let error = production(&shared).err().unwrap();
-        assert!(error.to_string().contains("distinct migration and runtime database usernames"));
-    }
+    let error = production(&["FINDS_MIGRATION_DB_USER=finds_app"]).err().unwrap();
+    assert!(error.to_string().contains("distinct migration and runtime database usernames"));
 }
 
 #[test]
 fn production_requires_explicit_https_origins_within_the_relying_party() {
-    let origin = |value: &str| production(&[&format!("finds.security.allowed-origins={value}")]);
+    let origin = |value: &str| production(&[&format!("FINDS_WEBAUTHN_ORIGINS={value}")]);
     for invalid in [
         "",
         "http://finds.team",
@@ -146,24 +143,25 @@ fn production_requires_explicit_https_origins_within_the_relying_party() {
     let origins = origin("https://finds.team:443, https://app.finds.team:8443").unwrap().security.relying_party.origins;
     assert_eq!(origins, ["https://finds.team", "https://app.finds.team:8443"]);
     for id in ["", "https://finds.team", "finds.team:443", "TEAM", "team", "localhost", "127.0.0.1", "finds.team."] {
-        assert!(production(&[&format!("finds.security.rp-id={id}")]).is_err(), "{id}");
+        assert!(production(&[&format!("FINDS_WEBAUTHN_RP_ID={id}")]).is_err(), "{id}");
     }
 }
 
 #[test]
-fn unknown_profiles_never_relax_security() {
-    for profile in ["dev,prod", "dev,staging", "staging", ""] {
-        let profile = format!("spring.profiles.active={profile}");
-        assert!(production(&[&profile, "finds.security.rp-id="]).is_err(), "{profile}");
-        assert!(production(&[&profile, "finds.security.hash-keys.1="]).is_err(), "{profile}");
+fn only_an_explicit_development_environment_relaxes_security() {
+    for missing in ["FINDS_WEBAUTHN_RP_ID=", "FINDS_SECURITY_HASH_KEYS_1="] {
+        assert!(production(&[missing]).is_err(), "{missing}");
     }
-    let insecure = [DEVELOPMENT[0], DEVELOPMENT[1], "--finds.security.allowed-origins=http://localhost:8080"];
+    for unknown in ["dev", "staging", "Production"] {
+        assert!(production(&[&format!("FINDS_ENV={unknown}")]).is_err(), "{unknown}");
+    }
+    let insecure = [DEVELOPMENT[0], DEVELOPMENT[1], "FINDS_WEBAUTHN_ORIGINS=http://localhost:8080"];
     assert!(load(&insecure).is_err());
 }
 
 #[test]
 fn administrators_are_matched_by_exact_normalized_address() {
-    let settings = production(&["finds.security.admin-emails=Admin@Example.test"]).unwrap();
+    let settings = production(&["FINDS_INITIAL_ADMIN_EMAILS=Admin@Example.test"]).unwrap();
     let is_admin = |email: &str| {
         settings.security.administrators.roles_for(&EmailAddress::new(email).unwrap()).contains(&UserRole::Admin)
     };
@@ -171,15 +169,15 @@ fn administrators_are_matched_by_exact_normalized_address() {
     for other in ["other@example.test", "admin+tag@example.test", "admin@sub.example.test", "ad.min@example.test"] {
         assert!(!is_admin(other), "{other}");
     }
-    assert!(production(&["finds.security.admin-emails=*@example.test"]).is_err());
+    assert!(production(&["FINDS_INITIAL_ADMIN_EMAILS=*@example.test"]).is_err());
 }
 
 #[test]
 fn hashes_separate_purposes_and_survive_key_rotation() {
     use IdentityHashPurpose::*;
-    let rotated_key = format!("finds.security.hash-keys.2={}", STANDARD.encode([22; 32]));
+    let rotated_key = format!("FINDS_SECURITY_HASH_KEYS_2={}", STANDARD.encode([22; 32]));
     let old = production(&[]).unwrap().security.hashes;
-    let rotated = production(&["finds.security.active-hash-version=2", &rotated_key]).unwrap().security.hashes;
+    let rotated = production(&["FINDS_IDENTITY_HASH_VERSION=2", &rotated_key]).unwrap().security.hashes;
     let code = old.hash(EnrollmentOtp, "ab", "c");
     assert!(rotated.matches(&code, EnrollmentOtp, "ab", "c"));
     assert!(!rotated.matches(&code, RecoveryOtp, "ab", "c"));
@@ -188,7 +186,12 @@ fn hashes_separate_purposes_and_survive_key_rotation() {
     assert_eq!(rotated.hash(RecoveryCode, "account", "code").pepper_version, 2);
     let scope = |hashes: &dyn IdentityHashes| hashes.hash(CommandScope, "scope", "email").bytes;
     assert_eq!(scope(&old), scope(&rotated));
-    for invalid in ["active-hash-version=2", "active-hash-version=0", "hash-keys.1=c2hvcnQ=", "hash-keys.1=?"] {
-        assert!(production(&[&format!("finds.security.{invalid}")]).is_err(), "{invalid}");
+    for invalid in [
+        "FINDS_IDENTITY_HASH_VERSION=2",
+        "FINDS_IDENTITY_HASH_VERSION=0",
+        "FINDS_SECURITY_HASH_KEYS_1=c2hvcnQ=",
+        "FINDS_SECURITY_HASH_KEYS_1=?",
+    ] {
+        assert!(production(&[invalid]).is_err(), "{invalid}");
     }
 }

@@ -10,7 +10,7 @@
 
 https://localhost:{$FINDS_TLS_PORT:8443} {
 	tls internal
-	@backend path /graphql /auth/* /webauthn/* /login/webauthn
+	@backend path /graphql /auth/* /webauthn/*
 	handle @backend {
 		header X-Finds-Upstream backend
 		reverse_proxy backend:8080

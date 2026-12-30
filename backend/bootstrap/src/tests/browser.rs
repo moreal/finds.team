@@ -47,7 +47,7 @@ async fn send(input: &mut ChildStdin, line: &str) {
 async fn a_real_browser_enrolls_signs_in_and_recovers() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("https://localhost:{}", listener.local_addr().unwrap().port());
-    let server = Server::with_settings(&[&format!("finds.security.allowed-origins={origin}")]).await;
+    let server = Server::with_settings(&[&format!("FINDS_WEBAUTHN_ORIGINS={origin}")]).await;
     tokio::spawn(serve_https(listener, server.url.strip_prefix("http://").unwrap().to_owned()));
 
     let email = new_email();
