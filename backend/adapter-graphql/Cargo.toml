@@ -1,0 +1,29 @@
+[package]
+name = "adapter-graphql"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+finds-application.workspace = true
+finds-domain.workspace = true
+necrassrs.workspace = true
+reed-compiler.workspace = true
+serde_json.workspace = true
+stacker.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[build-dependencies]
+necrassrs-build.workspace = true
+reed-compiler.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+finds-application = { workspace = true, features = ["testing"] }
+tokio-util.workspace = true

@@ -25,14 +25,15 @@
         {
           default = pkgs.mkShell {
             packages = [
-              pkgs.jdk25
+              pkgs.cargo
+              pkgs.clippy
+              pkgs.rustc
+              pkgs.rustfmt
               pkgs.nodejs_24
               # nixpkgs currently resolves pkgs.pnpm to 11.22.0. Keep pnpm's
               # version authority in package.json and invoke it through Corepack.
               corepackPnpm
             ];
-
-            JAVA_HOME = pkgs.jdk25.home;
           };
         }
       );

@@ -1,0 +1,9 @@
+1:1:initial schema:SQL:V1__initial_schema.sql:-1822501103
+2:2:mail outbox:SQL:V2__mail_outbox.sql:-844455163
+3:3:command audit:SQL:V3__command_audit.sql:849771410
+4:4:mail correlation:SQL:V4__mail_correlation.sql:-56303167
+5:5:identity:SQL:V5__identity.sql:-495202437
+6:6:auth rate buckets:SQL:V6__auth_rate_buckets.sql:310017265
+7:7:pending crawl maintenance index:SQL:V7__pending_crawl_maintenance_index.sql:1790243322
+8:8:posting enrichment:SQL:V8__posting_enrichment.sql:244220306
+9:9:passkey management identity:SQL:V9__passkey_management_identity.sql:1149307141

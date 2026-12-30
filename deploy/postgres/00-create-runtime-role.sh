@@ -41,8 +41,8 @@ ALTER SCHEMA public OWNER TO finds_migrator;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC, finds_app;
 GRANT USAGE ON SCHEMA public TO finds_app;
 
--- This database's public schema belongs to finds.team. Transfer existing V1/V2 and Flyway
--- objects without touching their data, checksums, or migration versions. Flyway alone adds V3.
+-- This database's public schema belongs to finds.team. Transfer existing V1/V2 and migration history
+-- objects without touching their data, checksums, or migration versions. Only the migrator adds V3.
 DO $$
 DECLARE item RECORD;
 BEGIN

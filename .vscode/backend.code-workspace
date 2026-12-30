@@ -1,15 +1,12 @@
 {
 	"folders": [
 		{
-			"path": "../backend/finds.team"
+			"path": "../backend"
 		}
 	],
-	"settings": {
-		"java.compile.nullAnalysis.mode": "automatic"
-	},
 	"extensions": {
 		"recommendations": [
-			"vmware.vscode-boot-dev-pack"
+			"rust-lang.rust-analyzer"
 		]
 	}
 }

@@ -28,6 +28,6 @@ would make policy vary accidentally between Flex, Greeting, and Ninehire.
 ## Consequences
 
 All providers follow the same lifecycle rules and policy tests need no HTTP,
-Spring, or database. Execution mechanisms remain independently configurable.
+web framework, or database. Execution mechanisms remain independently configurable.
 Adding a provider requires parsing and fixtures, not another implementation of
 cadence or closure logic.

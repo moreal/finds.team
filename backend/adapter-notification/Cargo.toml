@@ -1,0 +1,24 @@
+[package]
+name = "adapter-notification"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+finds-application.workspace = true
+finds-domain.workspace = true
+mail.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+adapter-persistence.workspace = true
+finds-application = { workspace = true, features = ["testing"] }
+mail-transports.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+uuid.workspace = true

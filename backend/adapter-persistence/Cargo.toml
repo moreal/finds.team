@@ -1,0 +1,30 @@
+[package]
+name = "adapter-persistence"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+async-trait.workspace = true
+crc32fast.workspace = true
+finds-application.workspace = true
+finds-domain.workspace = true
+hex.workspace = true
+hmac.workspace = true
+mail.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+finds-application = { workspace = true, features = ["testing"] }
+tokio.workspace = true
+tokio-util.workspace = true

@@ -1,0 +1,51 @@
+[package]
+name = "bootstrap"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "finds-team"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+adapter-graphql.workspace = true
+adapter-notification.workspace = true
+adapter-persistence.workspace = true
+adapter-source.workspace = true
+async-trait.workspace = true
+aws-lc-rs.workspace = true
+axum.workspace = true
+base64.workspace = true
+ciborium.workspace = true
+finds-application.workspace = true
+finds-domain.workspace = true
+hmac.workspace = true
+ipnet.workspace = true
+mail.workspace = true
+mail-transports.workspace = true
+md-5.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+aws-lc-rs = { workspace = true, features = ["ring-io"] }
+reqwest.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+finds-application = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["test-util"] }

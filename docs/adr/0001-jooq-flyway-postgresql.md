@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted on 2026-09-22.
+Accepted on 2026-09-22. The jOOQ, Flyway and Testcontainers decisions are superseded
+by [ADR 0005](0005-rust-backend.md); PostgreSQL and SQL migrations remain.
 
 ## Context
 

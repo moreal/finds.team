@@ -6,14 +6,16 @@ exit condition and exact verification commands. Detailed local agent working
 documents live under the ignored `docs/superpowers/` directory; this roadmap is
 the repository's durable delivery contract.
 
+Phases 0–7 record the original Kotlin and Spring Boot delivery, including the
+commands used then. Phase 8 replaced that backend with Rust; use its commands and
+the README for the current code.
+
 ## Delivery principles
 
-- Target Java 25 LTS with the Gradle 9.7.1 wrapper, Kotlin 2.4.20, and
-  Spring Boot 4.1.1; the Nix shell provides JDK 25 and builds use the wrapper.
-- Build a pure Kotlin domain before infrastructure.
+- Target stable Rust, supplied by the Nix shell.
+- Build a pure domain before infrastructure.
 - Keep provider parsing separate from crawl policy and orchestration.
-- Treat PostgreSQL migrations as the source of truth and generate jOOQ code
-  from them.
+- Treat PostgreSQL migrations as the source of truth.
 - Introduce each new behavior with a failing test, then implement the smallest
   complete behavior that makes it pass.
 - Preserve the working Flex and Greeting parsing behavior while removing its
@@ -31,9 +33,9 @@ backend/
   domain/                       Pure domain model and policies
   application/                  Use cases and ports
   adapter-source/               Flex, Greeting, Ninehire and web protocols
-  adapter-persistence/          Flyway, jOOQ and PostgreSQL adapters
+  adapter-persistence/          PostgreSQL migrations and queries
   adapter-graphql/              GraphQL transport mapping
-  bootstrap/                    Spring wiring, scheduling and configuration
+  bootstrap/                    Wiring, HTTP, scheduling and configuration
 docs/adr/                       Durable technical decisions
 ```
 
@@ -233,6 +235,26 @@ cd ..
 test -z "$(git grep -nE 'jakarta\.persistence|com\.h2database|spring-boot-starter-data-jpa' -- 'backend/*/src/main/**' 'backend/*.gradle.kts' backend/gradle/libs.versions.toml || true)"
 ```
 
+## Phase 8 — Rust backend
+
+Deliverables:
+
+- [x] Port every backend module to a Cargo workspace with the same boundaries.
+- [x] Keep the PostgreSQL migrations, their recorded history, the GraphQL schema,
+      HTTP routes, and setting names unchanged.
+- [x] Port the behavioral tests, and compare HTTP responses with the Kotlin
+      service.
+- [x] Remove Kotlin, Gradle, and Java from the repository.
+
+Exit criteria:
+
+```sh
+cd backend
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
 ## Initial policy defaults
 
 Defaults are configuration, not hard-coded provider behavior:
@@ -255,8 +277,8 @@ invariants of each policy remain in the domain.
 
 ## Definition of complete
 
-The roadmap is complete only when all phases are checked, `./gradlew clean
-check` passes, the end-to-end vertical slice works with PostgreSQL, all three
+The roadmap is complete only when all phases are checked, the Phase 8 commands
+pass, the end-to-end vertical slice works with PostgreSQL, all three
 providers have fixture-backed adapter tests, and no JPA/H2 implementation path
 remains.
 

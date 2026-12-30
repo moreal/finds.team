@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.10.1",
   "scripts": {
-    "relay:check": "pnpm --dir frontend relay:validate && pnpm --dir frontend test --run src/relay/__tests__/codegen.test.ts && cd backend && ./gradlew :domain:test :application:test :adapter-persistence:test :adapter-graphql:test :bootstrap:test",
+    "relay:check": "pnpm --dir frontend relay:validate && pnpm --dir frontend test --run src/relay/__tests__/codegen.test.ts && cd backend && cargo test --locked -p finds-domain -p finds-application -p adapter-persistence -p adapter-graphql -p bootstrap",
     "frontend:check": "pnpm --dir frontend relay:validate && pnpm --dir frontend typecheck && pnpm --dir frontend test --run && pnpm --dir frontend test:e2e && pnpm --dir frontend build && pnpm --dir frontend test:built",
     "frontend:typecheck": "pnpm --dir frontend typecheck",
     "frontend:test": "pnpm --dir frontend test",

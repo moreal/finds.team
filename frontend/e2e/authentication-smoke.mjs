@@ -1,4 +1,4 @@
-// Driven by AuthenticationBrowserSmokeTest. Never served or bundled with the application.
+// Driven by backend/bootstrap/src/tests/browser.rs. Never served or bundled with the application.
 import { chromium } from "@playwright/test";
 import { createInterface } from "node:readline";
 import assert from "node:assert/strict";

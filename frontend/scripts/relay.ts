@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Relay 20 accepts .graphql/.gql only. Keep Spring's canonical .graphqls file.
+// Relay 20 accepts .graphql/.gql only. Keep the backend's canonical .graphqls file.
 export async function prepareRelaySchema(root: string): Promise<string> {
   const config = JSON.parse(await readFile(join(root, "relay.config.json"), "utf8"));
   const directory = join(root, ".relay");

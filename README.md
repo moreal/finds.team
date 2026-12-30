@@ -2,19 +2,19 @@
 
 A domain-driven job aggregation service for Flex, Greeting, and Ninehire career
 sites. PostgreSQL migrations are the persistence source of truth; the runtime
-uses Flyway and jOOQ and contains no JPA or H2 path.
+is a Rust workspace built on axum, NecrassRs and sqlx.
 
 ## Local development
 
 Prerequisites are Nix and a Docker-compatible daemon. Start PostgreSQL from the
-repository root, enter the Java 25 LTS shell, and run Spring Boot:
+repository root, enter the development shell, and run the backend:
 
 ```sh
 docker compose up -d postgres
 docker compose run --rm postgres-roles
 nix develop
 cd backend
-SPRING_PROFILES_ACTIVE=dev FINDS_MAIL_RECORDING=true ./gradlew :bootstrap:bootRun
+SPRING_PROFILES_ACTIVE=dev FINDS_MAIL_RECORDING=true cargo run -p bootstrap
 ```
 
 ### Frontend workspace
@@ -62,17 +62,17 @@ required. Keep native macOS pixel comparisons in release checks until separately
 reviewed Linux goldens exist. Update catalog baselines only after reviewing
 differences on the pinned browser and matching OS. An inherited
 `FINDS_PUBLIC_ORIGIN` never disables fixture servers: live smoke uses its own
-explicit Playwright configuration. Fixture coverage does not prove real Spring/browser integration:
+explicit Playwright configuration. Fixture coverage does not prove real backend/browser integration:
 the same-origin production smoke below remains a separate final program gate.
 
-Flyway applies the schema at startup. The service listens on port 8080 by
+The backend applies pending migrations at startup. The service listens on port 8080 by
 default. Its operational endpoints are:
 
 ```text
 POST /graphql
 GET  /actuator/health
-GET  /actuator/info
-GET  /actuator/metrics
+GET  /actuator/health/readiness
+GET  /actuator/health/liveness
 ```
 
 A small GraphQL smoke query is:
@@ -101,10 +101,10 @@ docker compose down
 
 ### Same-origin production topology
 
-The opt-in `app` Compose profile builds the Spring Boot and TanStack Start
+The opt-in `app` Compose profile builds the Rust backend and TanStack Start
 production images and exposes one Caddy origin at `http://127.0.0.1:8080`:
 
-The backend explicitly uses the `dev` Spring profile and recording mail for this
+The backend explicitly uses the `dev` profile and recording mail for this
 local topology; it sends no external mail. External deployments must supply the
 production mail settings described below.
 
@@ -113,7 +113,7 @@ docker compose --profile app up -d --build
 FINDS_PUBLIC_ORIGIN=http://127.0.0.1:8080 pnpm --dir frontend test:production
 ```
 
-Caddy sends `/graphql`, `/auth/*`, `/webauthn/*`, and `/login/webauthn` directly to Spring and
+Caddy sends `/graphql`, `/auth/*`, `/webauthn/*`, and `/login/webauthn` directly to the backend and
 sends every other path to the Start production server. The browser therefore
 uses relative `/graphql` requests without CORS, while Start SSR alone receives
 `FINDS_INTERNAL_GRAPHQL_URL=http://backend:8080/graphql`. The backend and
@@ -130,8 +130,7 @@ The existing PostgreSQL development binding and named volume are unchanged.
 The `postgres-roles` service runs before the backend, including on an existing
 volume. It creates the limited `finds_app` and schema-owning `finds_migrator`
 roles and transfers existing public schema objects to the migrator without
-changing rows or Flyway history. The backend then applies pending migrations
-through Flyway. Repeating the bootstrap is safe and does not broaden audit
+changing rows or migration history. The backend then applies pending migrations. Repeating the bootstrap is safe and does not broaden audit
 permissions. No `down -v` or volume reset is needed.
 
 Inspect health and stop the application without deleting database data:
@@ -224,7 +223,7 @@ HttpOnly, SameSite=Lax and valid for 30 days. It survives session rotation and
 is an abuse signal, never an authentication credential. Client IP defaults to the
 socket peer. Set `FINDS_TRUSTED_PROXY_CIDRS` to the actual ingress proxy addresses
 or narrowly scoped networks to enable right-to-left `X-Forwarded-For` parsing.
-Leave framework forwarded-header rewriting disabled. Without an allowlist,
+Without an allowlist,
 proxied clients share the proxy's IP budget; arbitrary forwarding headers are
 ignored. Production replicas must share stable identity HMAC keys and PostgreSQL.
 Security-management HTTP routes are added separately.
@@ -249,45 +248,49 @@ even under `dev` when SMTP is enabled. Read the OTP in the capture server's inbo
 no production mailbox, SMTP credentials, or production secrets are needed.
 Keep using `localhost` in the browser: `127.0.0.1` is a different WebAuthn RP/origin.
 
-The real-signature lifecycle gate runs PostgreSQL Testcontainers, encrypted mail
-delivery, Spring WebAuthn registration/login, session and credential invalidation,
+The real-signature lifecycle gate runs PostgreSQL, encrypted mail delivery,
+WebAuthn registration/login, session and credential invalidation,
 two-proof recovery, role authorization, and audit/outbox rollback tests:
 
 ```sh
 cd backend
-./gradlew :domain:test :application:test :adapter-persistence:test :adapter-notification:test :bootstrap:test
-./gradlew check
+export FINDS_TEST_DATABASE_URL=postgres://finds:finds@localhost:55432/finds_team
+cargo test -p adapter-persistence -p adapter-notification -p bootstrap
 ```
 
 After installing the locked frontend dependencies and Playwright Chromium above,
 run the browser gate from `backend/`:
 
 ```sh
-./gradlew :bootstrap:test -PbrowserSmoke --tests '*AuthenticationBrowserSmokeTest'
+cargo test -p bootstrap browser -- --ignored
 ```
 
 This opt-in test starts a temporary loopback HTTPS server on a free port with RP
-`localhost`, an exact matching origin, and a one-day test certificate. Chromium
+`localhost`, an exact matching origin, and a throwaway test certificate. Chromium
 uses a CDP virtual authenticator with resident credentials and user verification.
 The test alone accepts that temporary certificate; OS trust is unchanged. OTPs
 travel through the recording transport and a private test process pipe. The
 browser checks actual Secure/HttpOnly/SameSite cookies, session and CSRF rotation,
 registration, discoverable login, recovery, and rejection of the old key and
-session. The certificate, database, and browser are removed when the test ends.
+session. The certificate is never written to disk, and the browser is closed when
+the test ends.
 The ordinary backend gate does not require Node or a browser installation.
 
-Defaults live in `backend/bootstrap/src/main/resources/application.yml`. The
-most commonly deployed overrides are:
+Defaults live in `backend/bootstrap/src/settings`. Every `finds.*` property below
+can be given as an environment variable (`finds.crawl.lease-owner` becomes
+`FINDS_CRAWL_LEASE_OWNER`) or as an argument (`--finds.crawl.lease-owner=a`).
+Database URLs may use the `jdbc:postgresql:` or the `postgresql:` form. `RUST_LOG`
+sets the log level. The most commonly deployed overrides are:
 
 | Environment variable | Purpose | Default |
 |---|---|---|
-| `FINDS_DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:55432/finds_team` |
+| `FINDS_DB_URL` | PostgreSQL URL | `jdbc:postgresql://localhost:55432/finds_team` |
 | `FINDS_DB_PORT` | Compose host port | `55432` |
 | `FINDS_DB_USER` | Runtime PostgreSQL user | `finds_app` |
 | `FINDS_DB_PASSWORD` | Runtime PostgreSQL password | `finds` (development only) |
-| `FINDS_MIGRATION_DB_URL` | Flyway JDBC URL | Runtime JDBC URL |
-| `FINDS_MIGRATION_DB_USER` | Flyway schema owner | `finds_migrator` |
-| `FINDS_MIGRATION_DB_PASSWORD` | Flyway password | `finds` (development only) |
+| `FINDS_MIGRATION_DB_URL` | URL for migrations | Runtime URL |
+| `FINDS_MIGRATION_DB_USER` | Schema owner for migrations | `finds_migrator` |
+| `FINDS_MIGRATION_DB_PASSWORD` | Schema owner password | `finds` (development only) |
 | `FINDS_APP_PORT` | Same-origin proxy host port | `8080` |
 | `FINDS_PUBLIC_ORIGIN` | Routing Playwright test origin; set to match `FINDS_APP_PORT` | `http://127.0.0.1:8080` |
 | `FINDS_USER_AGENT_PRODUCT` | HTTP User-Agent product | `finds.team` |
@@ -296,8 +299,8 @@ most commonly deployed overrides are:
 | `FINDS_LEASE_OWNER` | Unique database lease owner | container hostname, then `local` |
 
 Durations, concurrency, retry backoff, close grace, sitemap bounds, response
-limits, and the GraphQL body limit are normal Spring configuration properties
-under `finds.source`, `finds.crawl`, and `finds.graphql`.
+limits, and the GraphQL body limit are configuration properties under
+ `finds.source`, `finds.crawl`, and `finds.graphql`.
 
 ### Verification mail
 
@@ -309,7 +312,7 @@ Set `FINDS_MAIL_SENDER` to the verified sending address.
 
 Enable SMTP using `FINDS_MAIL_SMTP_ENABLED=true`, `FINDS_MAIL_SMTP_HOST`, and
 `FINDS_MAIL_SMTP_PORT`. Credentials bind through `finds.mail.smtp.username` and
-`finds.mail.smtp.password` (Spring environment variables
+`finds.mail.smtp.password` (environment variables
 `FINDS_MAIL_SMTP_USERNAME` and `FINDS_MAIL_SMTP_PASSWORD`). TLS defaults to required
 STARTTLS; `finds.mail.smtp.tls=IMPLICIT` selects implicit TLS, and `NONE` is an
 explicit trusted-local-relay setting. Enable SES using
@@ -331,7 +334,7 @@ redacted. The active version must not also appear in this map. Explicit `dev` or
 `test` with `FINDS_MAIL_RECORDING=true` may use an ephemeral in-memory key; queued
 development mail cannot survive a restart unless a stable external key is supplied.
 Recording cannot be combined with `production`/`prod` or an enabled real provider.
-Metrics contain only categorical outcomes, provider names, latency and queue age.
+Delivery logs contain only categorical outcomes, provider names, latency and queue age.
 
 ### Database roles and existing volumes
 
@@ -361,7 +364,7 @@ startup rejects equal runtime and migrator usernames. The local app Compose
 profile uses `dev` with recording mail and still supplies distinct database roles.
 The runtime login has read/insert permission only on
 the audit and security ledgers, no ownership or role membership, and no schema
-CREATE permission. It cannot change Flyway history, disable triggers, or
+CREATE permission. It cannot change migration history, disable triggers, or
 truncate the audit ledger. The migrator remains a privileged operational
 credential and must not be used for application queries.
 
@@ -421,43 +424,53 @@ pnpm relay:check
 
 This checks committed Relay artifact freshness before any compiler-enabled test
 can refresh output, tests the byte-identical canonical `.graphqls` launcher, and
-runs the domain, application, persistence, GraphQL, and assembled Spring backend
-tests against PostgreSQL. `RelayVerticalSliceTest` sends the actual generated
+runs the domain, application, persistence, GraphQL, and assembled backend
+tests against PostgreSQL. `bootstrap/src/tests/relay.rs` sends the actual generated
 Relay request text through `/graphql`, including fragments and variables, to
 check public discovery, pagination, account isolation, administration, and
-mutation replay. Java 25, the locked frontend dependencies, and a
-Docker-compatible daemon are required. When schema or operation sources change,
+mutation replay. Cargo, the locked frontend dependencies, and
+`FINDS_TEST_DATABASE_URL` are required. When schema or operation sources change,
 run `pnpm --dir frontend relay`, commit the generated artifacts, and rerun this
 gate. `pnpm frontend:check` remains the complete frontend compatibility gate.
 
-The checked-in Gradle 9.7.1 wrapper uses Java 25 from the Nix shell. Run all
-unit, architecture, fixture, PostgreSQL Testcontainers, and vertical-slice tests:
+The backend needs Cargo and a C compiler; the Nix shell supplies both. Tests that
+use PostgreSQL connect to `FINDS_TEST_DATABASE_URL`, which must name a superuser
+of a disposable server such as the Compose one. Each test creates its own
+`finds_test_*` database, and later runs drop those older than an hour. Run every
+check:
 
 ```sh
+docker compose up -d postgres
 nix develop
 cd backend
-./gradlew clean check
+export FINDS_TEST_DATABASE_URL=postgres://finds:finds@localhost:55432/finds_team
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
 Run one layer while iterating:
 
 ```sh
-./gradlew :domain:test
-./gradlew :application:test
-./gradlew :adapter-source:test
-./gradlew :adapter-persistence:test
-./gradlew :adapter-graphql:test
-./gradlew :bootstrap:test
+cargo test -p finds-domain
+cargo test -p finds-application
+cargo test -p adapter-source
+cargo test -p adapter-persistence
+cargo test -p adapter-graphql
+cargo test -p bootstrap
 ```
 
-The backend modules have inward-only dependencies:
+The backend crates have inward-only dependencies:
 
 - `domain`: immutable values and pure business policies;
 - `application`: use cases and ports;
+- `mail` and `mail-transports`: delivery contract, retries, SMTP and SES;
+- `adapter-notification`: encrypted outbox delivery;
 - `adapter-source`: safe web protocols and provider parsers;
-- `adapter-persistence`: PostgreSQL, Flyway, and jOOQ;
+- `adapter-persistence`: PostgreSQL migrations and queries;
 - `adapter-graphql`: schema and transport mapping;
-- `bootstrap`: Spring Boot wiring, scheduling, HTTP, and operations.
+- `bootstrap`: wiring, scheduling, HTTP, authentication and operations.
 
 The dependency direction is `bootstrap -> adapter-* -> application -> domain`.
-Generated jOOQ sources stay under Gradle build output and are never committed.
+GraphQL types are generated from `schema/finds.graphqls` into Cargo's build
+output and are never committed.

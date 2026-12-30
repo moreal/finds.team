@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted on 2026-09-22.
+Accepted on 2026-09-22. [ADR 0005](0005-rust-backend.md) replaces the Kotlin mechanisms
+with Rust enums, `Result` and exhaustive `match`; the principles remain.
 
 ## Context
 

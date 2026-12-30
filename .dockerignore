@@ -1,6 +1,6 @@
 .git
 .worktrees
-backend/**/build
+backend/target
 frontend/.relay
 frontend/dist
 frontend/node_modules

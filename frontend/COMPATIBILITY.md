@@ -114,7 +114,7 @@ pinned Linux baseline is committed. Do not generate or approve baseline images
 as a side effect of an ordinary gate run.
 
 Fixture configuration never selects live infrastructure from environment
-variables. Live Spring/Caddy checks use the separate production configuration:
+variables. Live backend/Caddy checks use the separate production configuration:
 `FINDS_PUBLIC_ORIGIN=http://127.0.0.1:8080 pnpm --dir frontend test:production`.
 
 ## KOBALTE-ALPHA2-SOLID-RC9

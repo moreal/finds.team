@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, "../../..");
 const stages = [
   "pnpm --dir frontend relay:validate",
   "pnpm --dir frontend test --run src/relay/__tests__/codegen.test.ts",
-  "gradle :domain:test :application:test :adapter-persistence:test :adapter-graphql:test :bootstrap:test",
+  "cargo test --locked -p finds-domain -p finds-application -p adapter-persistence -p adapter-graphql -p bootstrap",
 ];
 
 async function runGate(failAt = "") {
@@ -16,12 +16,12 @@ async function runGate(failAt = "") {
   try {
     await mkdir(join(fixture, "backend"));
     const log = join(fixture, "calls.log");
-    for (const [path, name] of [["pnpm", "pnpm"], ["backend/gradlew", "gradle"]]) {
-      await writeFile(join(fixture, path), `#!/bin/sh
+    for (const name of ["pnpm", "cargo"]) {
+      await writeFile(join(fixture, name), `#!/bin/sh
 printf '%s\\n' '${name} '"$*" >> "$RELAY_CHECK_LOG"
 if [ '${name} '"$*" = "$RELAY_CHECK_FAIL" ]; then exit 23; fi
 `);
-      await chmod(join(fixture, path), 0o755);
+      await chmod(join(fixture, name), 0o755);
     }
     const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(manifest.scripts["relay:check"]).toEqual(expect.any(String));
