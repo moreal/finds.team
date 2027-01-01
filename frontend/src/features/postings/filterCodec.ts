@@ -13,7 +13,10 @@ const remotes = { remote: "REMOTE", hybrid: "HYBRID", onsite: "ONSITE", unknown:
 const levels = { required: "REQUIRED", preferred: "PREFERRED", mentioned: "MENTIONED" } as const;
 const orders = { "updated-desc": "UPDATED_DESC" } as const;
 const windows = new Set<UpdateWindow>(["24h", "7d", "30d"]);
-const knownKeys = new Set(["q", "skill", "role", "employment", "remote", "site", "updated", "order"]);
+const keyLabels: Record<string, string> = {
+  q: "검색어", skill: "기술", role: "직무", employment: "고용 형태", remote: "근무 방식", site: "회사", updated: "업데이트", order: "정렬",
+};
+const knownKeys = new Set(Object.keys(keyLabels));
 
 function enumValue<T extends string>(input: string, choices: Record<string, T>): T | undefined {
   return Object.prototype.hasOwnProperty.call(choices, input) ? choices[input] : undefined;
@@ -50,18 +53,18 @@ export function parseJobSearch(search: string): ParseResult {
 
   for (const [key, value] of params) {
     if (!knownKeys.has(key)) {
-      corrections.push(`Removed unknown search parameter “${key}”.`);
+      corrections.push(`알 수 없는 검색 조건을 지웠어요: ${key}.`);
       continue;
     }
     if (key === "skill") {
       const skill = parseSkill(value);
       if (!skill) {
-        corrections.push("Removed an invalid skill filter.");
+        corrections.push("올바르지 않은 기술 조건을 지웠어요.");
         continue;
       }
       const identity = `${Number(skill.exclude)}\0${skill.slug}\0${skill.level ?? ""}`;
       if (skills.has(identity)) {
-        corrections.push(`Removed a duplicate skill filter for “${skill.slug}”.`);
+        corrections.push(`중복된 기술 조건을 지웠어요: ${skill.slug}.`);
         continue;
       }
       skills.add(identity);
@@ -71,11 +74,11 @@ export function parseJobSearch(search: string): ParseResult {
     if (key === "q" || key === "site") {
       const trimmed = value.trim();
       if (!trimmed) {
-        corrections.push(`Removed an empty ${key === "q" ? "text" : "site"} filter.`);
+        corrections.push(`비어 있는 ${keyLabels[key]} 조건을 지웠어요.`);
         continue;
       }
       if (seen.has(key)) {
-        corrections.push(`Removed a duplicate ${key} filter.`);
+        corrections.push(`중복된 ${keyLabels[key]} 조건을 지웠어요.`);
         continue;
       }
       seen.add(key);
@@ -89,11 +92,11 @@ export function parseJobSearch(search: string): ParseResult {
       : key === "order" ? enumValue(value, orders)
       : key === "updated" && windows.has(value as UpdateWindow) ? value : undefined;
     if (!parsed) {
-      corrections.push(`Removed an invalid ${key} filter.`);
+      corrections.push(`올바르지 않은 ${keyLabels[key]} 조건을 지웠어요.`);
       continue;
     }
     if (seen.has(key)) {
-      corrections.push(`Removed a duplicate ${key} filter.`);
+      corrections.push(`중복된 ${keyLabels[key]} 조건을 지웠어요.`);
       continue;
     }
     seen.add(key);
@@ -108,7 +111,7 @@ export function parseJobSearch(search: string): ParseResult {
   const canonicalSearch = serializeJobSearch(state);
   const inputSearch = search ? (search.startsWith("?") ? search : `?${search}`) : "";
   if (inputSearch !== canonicalSearch && corrections.length === 0) {
-    corrections.push("Search filters were reordered or normalized.");
+    corrections.push("검색 조건을 정리했어요.");
   }
   return { state, canonicalSearch, corrections };
 }
