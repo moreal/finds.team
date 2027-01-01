@@ -25,6 +25,12 @@ describe("native foundation accessibility", () => {
     expect(buttons[2].disabled).toBe(true);
   });
 
+  it("fills only the primary action", () => {
+    const document = documentFor(() => <><Button>적용</Button><Button variant="ghost">초기화</Button><Button variant="secondary">취소</Button><Button variant="danger">삭제</Button></>);
+    const filled = [...document.querySelectorAll("button")].filter(button => button.classList.contains("bg-primary"));
+    expect(filled.map(button => button.textContent)).toEqual(["적용"]);
+  });
+
   it("associates unique labels, hints, consumer descriptions and validation errors", () => {
     const document = documentFor(() => <><TextField label="이메일" hint="업무 이메일" error="이메일을 확인하세요" aria-describedby="policy" /><TextField label="이름" /></>);
     const [input, second] = document.querySelectorAll("input");
@@ -49,8 +55,8 @@ describe("native foundation accessibility", () => {
   it("names icon controls and presents textual statuses with decorative placeholders hidden", () => {
     const document = documentFor(() => <><IconButton label="필터 닫기"><span>×</span></IconButton><Badge tone="warning">지연</Badge><Skeleton /></>);
     expect(document.querySelector("button")?.getAttribute("aria-label")).toBe("필터 닫기");
-    expect(document.querySelector(".ui-badge")?.textContent).toBe("지연");
-    expect(document.querySelector(".ui-skeleton")?.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector('[data-slot="badge"]')?.textContent).toBe("지연");
+    expect(document.querySelector('[data-slot="skeleton"]')?.getAttribute("aria-hidden")).toBe("true");
   });
 });
 
