@@ -2,43 +2,16 @@ import { resolve } from "node:path";
 import { runInContext } from "node:vm";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { fetchQuery } from "relay-runtime";
-import { build } from "vite";
-import relay from "vite-plugin-relay-lite";
-import solid from "vite-plugin-solid";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { createServerRelayEnvironment } from "../environment";
+import { buildHydrationFixture } from "../../test/hydrationFixture";
 import { probeQuery, probeResponse } from "./RelayProbe";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-
-async function buildFixture(server: boolean) {
-  // Vitest deliberately disables Solid hydration markers. Build both production
-  // conditions so this test exercises the actual SSR/client hydration contract.
-  const output = await build({
-    configFile: false,
-    root: resolve(import.meta.dirname, "../../.."),
-    plugins: [relay({ codegen: false }), solid({ ssr: true })],
-    logLevel: "silent",
-    resolve: { alias: { "solid-js/web": "@solidjs/web" } },
-    define: { "process.env.NODE_ENV": '"production"' },
-    ssr: { noExternal: true },
-    build: {
-      write: false,
-      minify: false,
-      ...(server
-        ? { ssr: resolve(import.meta.dirname, "hydrate-server.tsx") }
-        : { lib: { entry: resolve(import.meta.dirname, "hydrate-client.tsx"), formats: ["iife" as const], name: "RelayHydrationFixture" } }),
-    },
-  });
-  if ("close" in output) throw new Error("Expected a one-shot build");
-  const code = (Array.isArray(output) ? output[0] : output).output.find((chunk) => chunk.type === "chunk")!;
-  if (code.type !== "chunk") throw new Error("Expected a JavaScript bundle");
-  return code.code;
-}
 
 it("hydrates the existing SSR DOM from restored records without a duplicate initial query", async () => {
   vi.stubEnv("FINDS_INTERNAL_GRAPHQL_URL", "http://backend.test/graphql");
@@ -47,7 +20,10 @@ it("hydrates the existing SSR DOM from restored records without a duplicate init
   const server = createServerRelayEnvironment(new Request("https://finds.team/jobs"));
   await fetchQuery(server, probeQuery, {}).toPromise();
   const records = JSON.stringify(server.getStore().getSource().toJSON());
-  const [serverCode, clientCode] = await Promise.all([buildFixture(true), buildFixture(false)]);
+  const [serverCode, clientCode] = await Promise.all([
+    buildHydrationFixture(resolve(import.meta.dirname, "hydrate-server.tsx"), { server: true }),
+    buildHydrationFixture(resolve(import.meta.dirname, "hydrate-client.tsx"), { globalName: "RelayHydrationFixture" }),
+  ]);
   const serverFixture = await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(serverCode).toString("base64")}`);
   const html = serverFixture.renderProbe(server);
 

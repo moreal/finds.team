@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "~/components/ui/empty";
 import { Button } from "./Button";
 import { Skeleton } from "./Skeleton";
 
@@ -27,16 +28,26 @@ const messages = {
 };
 
 export function AsyncState(props: AsyncStateProps) {
-  return <div class="ui-async-state">
-    {(props.state === "data" || props.state === "pagination-pending") && props.children}
-    {props.state !== "data" && <div class="ui-async-message" role="status" aria-live="polite" aria-atomic="true">
-      <p>{messages[props.state]}</p>
-      {props.state === "filtered-empty" && <p class="ui-muted">{props.constraints}</p>}
-      {props.state === "validation" && <p class="ui-muted">조건을 수정하거나 해제한 뒤 다시 검색해 주세요.</p>}
-      {props.state === "error" && props.correlationId && <p class="ui-muted">문의 번호: <code>{props.correlationId}</code></p>}
-    </div>}
-    {props.state === "pending" && (props.skeleton ?? <Skeleton shape="card" />)}
-    {props.state === "error" && props.onRetry && <Button variant="secondary" onClick={props.onRetry}>다시 시도</Button>}
-    {(props.state === "filtered-empty" || props.state === "validation") && props.onClearFilters && <Button variant="secondary" onClick={props.onClearFilters}>조건 해제</Button>}
-  </div>;
+  const pending = () => props.state === "pending" || props.state === "pagination-pending";
+  return (
+    <div class="grid gap-4">
+      {(props.state === "data" || props.state === "pagination-pending") && props.children}
+      {pending() && <p class="text-muted-foreground" role="status" aria-live="polite" aria-atomic="true">{messages[props.state]}</p>}
+      {props.state === "pending" && (props.skeleton ?? <><Skeleton shape="card" /><Skeleton shape="card" /></>)}
+      {props.state !== "data" && !pending() && (
+        <Empty class="border border-solid bg-card px-6 py-12">
+          <EmptyHeader role="status" aria-live="polite" aria-atomic="true">
+            <p class="text-lg font-semibold">{messages[props.state]}</p>
+            {props.state === "filtered-empty" && <EmptyDescription class="text-base">{props.constraints}</EmptyDescription>}
+            {props.state === "validation" && <EmptyDescription class="text-base">조건을 수정하거나 해제한 뒤 다시 검색해 주세요.</EmptyDescription>}
+            {props.state === "error" && props.correlationId && <EmptyDescription class="text-base">문의 번호: <code>{props.correlationId}</code></EmptyDescription>}
+          </EmptyHeader>
+          <EmptyContent>
+            {props.state === "error" && props.onRetry && <Button variant="secondary" onClick={props.onRetry}>다시 시도</Button>}
+            {(props.state === "filtered-empty" || props.state === "validation") && props.onClearFilters && <Button variant="secondary" onClick={props.onClearFilters}>조건 해제</Button>}
+          </EmptyContent>
+        </Empty>
+      )}
+    </div>
+  );
 }

@@ -1,5 +1,4 @@
 import { Badge } from "../../ui/Badge";
-import "../../ui/composites.css";
 
 const statuses = {
   pending: { label: "대기", tone: "neutral" },
@@ -13,7 +12,7 @@ export interface CrawlStatusCellProps {
 }
 
 export function CrawlStatusCell(props: CrawlStatusCellProps) {
-  return <div class="ui-crawl-status ui-tabular">
+  return <div class="flex flex-wrap items-center gap-2 tabular-nums">
     <Badge tone={statuses[props.status].tone}>{statuses[props.status].label}</Badge>
     {props.count !== undefined && <span>{props.count}건</span>}
     {props.updatedAt && <time datetime={props.updatedAt}>{props.timeLabel ?? props.updatedAt}</time>}

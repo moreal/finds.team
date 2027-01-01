@@ -30,7 +30,7 @@ test('the 51st dashboard failure has an actionable name and independent site pag
 test('site detail exposes enabled interval and exact site audit navigation', async ({ page, context }) => {
   await asAdmin(context); await page.goto('/admin/sites/failed');
   await expect(page.getByText('수집 활성화', { exact: true })).toBeVisible();
-  await expect(page.getByText('3600초', { exact: true })).toBeVisible();
+  await expect(page.getByText('1시간', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: '이 사이트 변경 감사 기록' }).click();
   await expect(page).toHaveURL(/atCareerSite=failed/);
   await expect(page.getByLabel('사이트 ID')).toHaveValue('failed');
@@ -111,7 +111,7 @@ test('audit filters survive reload and are submitted to the server', async ({ pa
   await expect(page).toHaveURL(/actorUserId=actor-1/);
   await page.reload();
   await expect(page.getByLabel('대상 ID')).toHaveValue('site-1');
-  await expect(page.getByRole('heading', { name: 'MANUAL_CRAWL_TRIGGERED', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '수동 수집 실행', exact: true })).toBeVisible();
 });
 
 test('revoked administrator is forbidden before any mutation and protected content disappears', async ({ page, context }) => {

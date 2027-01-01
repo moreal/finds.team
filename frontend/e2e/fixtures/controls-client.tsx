@@ -1,3 +1,4 @@
+import "../../src/styles/app.css";
 import { hydrate } from "@solidjs/web";
 
 import { Controls } from "./Controls";

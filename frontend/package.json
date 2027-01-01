@@ -15,20 +15,25 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@solidjs/web": "2.0.0-rc.9",
-    "@tanstack/solid-router": "2.0.0-rc.8",
-    "@tanstack/solid-start": "2.0.0-rc.8",
+    "@solidjs/web": "2.0.6",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@tanstack/solid-start": "2.0.0-rc.12",
     "@tanstack/virtual-core": "3.17.11",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/solid": "0.1.0-beta.26",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
     "relay-runtime": "20.1.1",
-    "solid-js": "2.0.0-rc.9",
+    "solid-js": "2.0.6",
     "srvx": "0.11.22",
-    "tabbable": "6.5.0"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
-    "@kobalte/core": "2.0.0-alpha.2",
     "@playwright/test": "1.63.0",
-    "@solidjs/testing-library": "1.0.0-beta.3",
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "4.3.5",
     "@tanstack/solid-virtual": "3.13.40",
     "@testing-library/jest-dom": "7.0.1",
     "@types/jsdom": "28.0.3",
@@ -37,11 +42,12 @@
     "graphql": "16.11.0",
     "jsdom": "28.1.0",
     "relay-compiler": "20.1.1",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.5.0",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vite-plugin-cjs-interop": "4.0.3",
     "vite-plugin-relay-lite": "0.12.0",
-    "vite-plugin-solid": "3.0.0-next.27",
     "vitest": "5.0.5"
   }
 }

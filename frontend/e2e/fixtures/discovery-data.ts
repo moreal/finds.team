@@ -16,7 +16,20 @@ function connection(after: string | undefined, node: (id: number) => unknown) {
   return { edges, totalCount: 22, error: null, pageInfo: { hasNextPage: start === 1, hasPreviousPage: !!after, startCursor: edges[0]?.cursor, endCursor: edges.at(-1)?.cursor } };
 }
 
+function page(nodes: { id: string }[]) {
+  return { edges: nodes.map(node => ({ cursor: node.id, node })), totalCount: nodes.length, error: null,
+    pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: nodes[0]?.id ?? null, endCursor: nodes.at(-1)?.id ?? null } };
+}
+
+const skills = [["skill-1", "kotlin", "Kotlin"], ["skill-2", "java", "Java"], ["skill-3", "react", "React"]];
+const companies = [["site-1", "acme", "Acme"], ["site-2", "globex", "Globex"]];
+
 export function detailData(operation: string, variables: Record<string, any>) {
+  if (operation === "DiscoveryOperationsSkillsQuery") return { skills: page(skills
+    .filter(([, slug]) => slug.includes(variables.query?.toLowerCase() ?? ""))
+    .map(([id, slug, displayName]) => ({ __typename: "Skill", id, slug, displayName }))) };
+  if (operation === "DiscoveryOperationsCompaniesQuery") return { careerSites: page(companies
+    .map(([id, slug, displayName]) => ({ __typename: "CareerSite", id, slug, displayName, provider: "GREENHOUSE", crawlSummary: null }))) };
   if (operation === "DiscoveryOperationsJobQuery") return { jobPosting: variables.id === "missing" ? null : posting(1) };
   if (operation === "DiscoveryOperationsCompanyQuery") return { careerSite: variables.slug === "missing" ? null : {
     __typename: "CareerSite", id: variables.slug === "acme" ? "site-1" : `site-${variables.slug}`, slug: variables.slug, displayName: "Acme", canonicalBaseUrl: "https://example.com", provider: "GREENHOUSE",

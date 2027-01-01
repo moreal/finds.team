@@ -17,10 +17,15 @@ import { Link } from '../../ui/Link';
 import { Badge } from '../../ui/Badge';
 import { TextField } from '../../ui/TextField';
 import { Dialog } from '../../ui/Dialog';
+import { Alert } from '../../ui/Alert';
+import { Section } from '../../ui/Card';
+import { Page, PageTitle } from '../../ui/Page';
+import { recordList, recordRow } from '../../ui/records';
+import { formatTimestamp } from '~/lib/format';
+import { auditActionLabel } from './auditVocabulary';
 import { AuditFilters, type AuditSearch } from './AuditFilters';
 import { RegisterSiteDialog } from './RegisterSiteDialog';
 import { SiteDetail } from './SiteDetail';
-import './admin.css';
 
 type Command = { document: GraphQLTaggedNode; field: string; input: Variables; actorId?: string };
 type Payload = { error?: { code: string }; outcome?: string; runId?: string; site?: { id: string } };
@@ -143,38 +148,78 @@ export function AdminDashboard(props: { load: AdminLoad }) {
       if (command()) await execute(command()!, true);
     } catch (error) { setError(securityError(error)); } finally { setPending(false); }
   }
-  return <main class="admin-page"><h1>{title()}</h1>
-    {failure() ? <><p role="alert">{failure()!.status === 404 ? '사이트를 찾을 수 없어요.' : accountFailureMessage(failure()!)}</p><Link href="/jobs">채용 공고로 돌아가기</Link><Link href={initial.kind === 'detail' ? `/admin/sites/${encodeURIComponent(String(initial.variables.slug))}` : `/admin${initial.kind === 'dashboard' ? '' : `/${initial.kind}`}`}>다시 시도</Link></> : <>
-      <nav aria-label="관리자 메뉴"><Link href="/admin">수집 현황</Link><Link href="/admin/sites">사이트 관리</Link><Link href="/admin/audit">감사 기록</Link></nav>
-      <p role="status" aria-live="polite">{pending() ? '처리 중이에요.' : message()}</p>
-      {!dialog() && error() && <p role="alert">{error()}</p>}
-      {initial.kind === 'dashboard' && <><p>실패 → 오래됨 → 실행 중 → 정상 순서예요. 완료 후 24시간이 지나면 오래됨으로 표시해요. 불러온 {statuses()?.edges.length ?? 0} / {statuses()?.totalCount ?? 0}개 사이트 기준이에요.</p>
-        <ul class="admin-records"><For each={[...(statuses()?.edges ?? [])].sort((a, b) => attention(a.node, initial.now).rank - attention(b.node, initial.now).rank)}>{edge => {
+  const pages = [{ kind: 'dashboard', href: '/admin', label: '수집 현황' }, { kind: 'sites', href: '/admin/sites', label: '사이트 관리' }, { kind: 'audit', href: '/admin/audit', label: '감사 기록' }];
+  const currentPage = () => initial.kind === 'detail' ? 'sites' : initial.kind;
+  const retryHref = () => initial.kind === 'detail' ? `/admin/sites/${encodeURIComponent(String(initial.variables.slug))}` : pages.find(page => page.kind === initial.kind)!.href;
+  const resume = () => <Button disabled={pending()} onClick={() => void (stepUp() ? authenticate() : execute(command()!))}>{stepUp() ? 'Passkey 인증 후 계속' : '같은 요청 다시 시도'}</Button>;
+  return <Page class="grid gap-6"><PageTitle>{title()}</PageTitle>
+    {failure() ? <>
+      <Alert>{failure()!.status === 404 ? '사이트를 찾을 수 없어요.' : accountFailureMessage(failure()!)}</Alert>
+      <div class="flex flex-wrap gap-2">
+        <Link look="button" class="no-underline" href={retryHref()}>다시 시도</Link>
+        <Link look="button-secondary" class="no-underline" href="/jobs">채용 공고로 돌아가기</Link>
+      </div>
+    </> : <>
+      <nav aria-label="관리자 메뉴" class="flex flex-wrap gap-1 border-b">
+        <For each={pages}>{page => <Link href={page.href} aria-current={page.kind === currentPage() ? 'page' : undefined}
+          class="-mb-px rounded-none border-b-2 border-transparent px-3 text-muted-foreground no-underline hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground">{page.label}</Link>}</For>
+      </nav>
+      <p role="status" aria-live="polite" class="empty:sr-only">{pending() ? '처리 중이에요.' : message()}</p>
+      {!dialog() && error() && <Alert>{error()}</Alert>}
+      {command() && !dialog() && <div>{resume()}</div>}
+      {initial.kind === 'dashboard' && <>
+        <p class="text-muted-foreground">실패 → 오래됨 → 실행 중 → 정상 순서예요. 완료 후 24시간이 지나면 오래됨으로 표시해요. 불러온 {statuses()?.edges.length ?? 0} / {statuses()?.totalCount ?? 0}개 사이트 기준이에요.</p>
+        <ul class={recordList}><For each={[...(statuses()?.edges ?? [])].sort((a, b) => attention(a.node, initial.now).rank - attention(b.node, initial.now).rank)}>{edge => {
           const source = () => sites()?.edges.find(site => site.node.id === edge.node.careerSiteId)?.node;
           const status = () => attention(edge.node, initial.now);
-          return <li>{source() ? <Link href={`/admin/sites/${encodeURIComponent(source()!.slug)}`}>{source()!.displayName}</Link> : <span>{edge.node.careerSiteId}</span>}<Badge data-status tone={status().tone}>{status().label}</Badge><p>{edge.node.finishedAt ?? '완료 시각 없음'}</p></li>;
+          return <li class={recordRow}>
+            <div>
+              {source() ? <Link class="font-medium" href={`/admin/sites/${encodeURIComponent(source()!.slug)}`}>{source()!.displayName}</Link> : <span>{edge.node.careerSiteId}</span>}
+              <p class="text-sm text-muted-foreground tabular-nums">{edge.node.finishedAt ? <time datetime={edge.node.finishedAt}>{formatTimestamp(edge.node.finishedAt)}</time> : '완료 시각 없음'}</p>
+            </div>
+            <Badge data-status tone={status().tone}>{status().label}</Badge>
+          </li>;
         }}</For></ul></>}
-      {initial.kind === 'sites' && <><Button disabled={disabled()} onClick={event => openDialog('register', event.currentTarget)}>사이트 등록</Button>
-        <form class="admin-filters" action="/admin/sites" method="get"><TextField label="사이트 이름 검색" name="q" value={String(initial.variables.q ?? '')} /><Button type="submit">사이트 필터 적용</Button></form>
-        <p>불러온 사이트에서 검색해요. {sites()?.edges.length ?? 0} / {sites()?.totalCount ?? 0}개를 불러왔어요.</p>
+      {initial.kind === 'sites' && <>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <form class="flex flex-wrap items-end gap-2" action="/admin/sites" method="get">
+            <div class="min-w-60"><TextField label="사이트 이름 검색" name="q" type="search" value={String(initial.variables.q ?? '')} /></div>
+            <Button type="submit" variant="secondary">사이트 필터 적용</Button>
+          </form>
+          <Button disabled={disabled()} onClick={event => openDialog('register', event.currentTarget as HTMLButtonElement)}>사이트 등록</Button>
+        </div>
+        <p class="text-muted-foreground">불러온 사이트에서 검색해요. {sites()?.edges.length ?? 0} / {sites()?.totalCount ?? 0}개를 불러왔어요.</p>
         {!!initial.variables.q && !filteredSites().length && <p>“{String(initial.variables.q)}”에 맞는 사이트가 없어요. <Link href="/admin/sites">이름 필터 해제</Link></p>}
-        <ul class="admin-records"><For each={filteredSites()}>{edge => {
+        {filteredSites().length > 0 && <ul class={recordList}><For each={filteredSites()}>{edge => {
           const current = () => statuses()?.edges.find(status => status.node.careerSiteId === edge.node.id)?.node;
-          return <li><Link href={`/admin/sites/${encodeURIComponent(edge.node.slug)}`}>{edge.node.displayName}</Link><p>{edge.node.provider} · {current() ? attention(current()!, initial.now).label : '수집 상태 없음'}</p></li>;
-        }}</For></ul></>}
-      {initial.kind === 'detail' && site() && <><SiteDetail site={site()!} /><section><h2>수집 실행</h2><p>사이트의 채용 정보를 다시 수집해요. 최근 Passkey 인증이 필요해요.</p><Button disabled={disabled()} onClick={event => openDialog('crawl', event.currentTarget)}>지금 수집</Button></section></>}
-      {initial.kind === 'audit' && <><AuditFilters search={(initial.variables.filter ?? {}) as AuditSearch} /><ol class="admin-records"><For each={audit()?.edges}>{edge => {
-        const event = () => readFragment<AdminOperations_audit$key>(environment(), operations.audit, edge.node);
-        return <li><h2>{event().action}</h2><time datetime={event().occurredAt}>{event().occurredAt}</time><p>{event().actorUserId ?? event().actorKind} · {event().targetType} / {event().targetId} · {event().outcome}</p></li>;
-      }}</For></ol></>}
+          const status = () => current() ? attention(current()!, initial.now) : { label: '수집 상태 없음', tone: 'neutral' as const };
+          return <li class={recordRow}>
+            <div><Link class="font-medium" href={`/admin/sites/${encodeURIComponent(edge.node.slug)}`}>{edge.node.displayName}</Link><p class="text-sm text-muted-foreground">{edge.node.provider}</p></div>
+            <Badge tone={status().tone}>{status().label}</Badge>
+          </li>;
+        }}</For></ul>}</>}
+      {initial.kind === 'detail' && site() && <SiteDetail site={site()!}>
+        <Section title="수집 실행" description="사이트의 채용 정보를 다시 수집해요. 최근 Passkey 인증이 필요해요."><Button class="self-start" disabled={disabled()} onClick={event => openDialog('crawl', event.currentTarget as HTMLButtonElement)}>지금 수집</Button></Section>
+      </SiteDetail>}
+      {initial.kind === 'audit' && <><AuditFilters search={(initial.variables.filter ?? {}) as AuditSearch} />
+        {!!audit()?.edges.length && <ol class={recordList}><For each={audit()?.edges}>{edge => {
+          const event = () => readFragment<AdminOperations_audit$key>(environment(), operations.audit, edge.node);
+          return <li class={recordRow}>
+            <div>
+              <h2 class="text-base">{auditActionLabel(event().action)}</h2>
+              <p class="text-sm text-muted-foreground">{event().actorUserId ?? event().actorKind} · {event().targetType} / {event().targetId} · {event().outcome}</p>
+            </div>
+            <time class="text-sm text-muted-foreground tabular-nums" datetime={event().occurredAt}>{formatTimestamp(event().occurredAt)}</time>
+          </li>;
+        }}</For></ol>}</>}
       {connection()?.edges.length === 0 && <p>{initial.kind === 'audit' && Object.keys(initial.variables.filter ?? {}).length ? '필터에 맞는 감사 기록이 없어요.' : '아직 기록이 없어요.'} <Link href={initial.kind === 'audit' ? '/admin/audit' : '/admin/sites'}>전체 보기</Link></p>}
       {connection()?.pageInfo.hasNextPage && <Button variant="secondary" disabled={disabled()} onClick={() => void loadMore()}>더 보기</Button>}
-      {dialog() && <Dialog trigger="작업 확인" title={dialog() === 'register' ? '사이트 등록' : '수집 실행 확인'} description={dialog() === 'crawl' ? '이 사이트의 수집 작업을 실행할까요?' : '자동 수집할 채용 페이지를 등록하세요.'} closeLabel="닫기" open onOpenChange={open => { if (!open && !pending()) closeDialog(); }}>
-        {error() && <p role="alert">{error()}</p>}
-        {!command() && (dialog() === 'register' ? <RegisterSiteDialog disabled={disabled()} onConfirm={input => start(operations.register, 'registerCareerSite', input)} /> : <Button disabled={disabled()} onClick={() => start(operations.trigger, 'triggerCrawl', { careerSiteId: site()!.id })}>수집 확인</Button>)}
-        {command() && <><p>응답이 불확실하면 동일한 요청으로 결과를 확인해요.</p><Button disabled={pending()} onClick={() => void (stepUp() ? authenticate() : execute(command()!))}>{stepUp() ? 'Passkey 인증 후 계속' : '같은 요청 다시 시도'}</Button></>}
+      {dialog() && <Dialog title={dialog() === 'register' ? '사이트 등록' : '수집 실행 확인'} description={dialog() === 'crawl' ? '이 사이트의 수집 작업을 실행할까요?' : '자동 수집할 채용 페이지를 등록하세요.'} closeLabel="닫기" open onOpenChange={open => { if (!open && !pending()) closeDialog(); }}
+        actions={<>{command() ? resume() : dialog() === 'crawl' && <Button disabled={disabled()} onClick={() => start(operations.trigger, 'triggerCrawl', { careerSiteId: site()!.id })}>수집 확인</Button>}</>}>
+        {error() && <Alert>{error()}</Alert>}
+        {!command() && dialog() === 'register' && <RegisterSiteDialog disabled={disabled()} onConfirm={input => start(operations.register, 'registerCareerSite', input)} />}
+        {command() && <p>응답이 불확실하면 동일한 요청으로 결과를 확인해요.</p>}
       </Dialog>}
-      {command() && !dialog() && <Button disabled={pending()} onClick={() => void (stepUp() ? authenticate() : execute(command()!))}>{stepUp() ? 'Passkey 인증 후 계속' : '같은 요청 다시 시도'}</Button>}
     </>}
-  </main>;
+  </Page>;
 }

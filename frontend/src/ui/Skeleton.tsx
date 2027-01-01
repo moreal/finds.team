@@ -1,6 +1,9 @@
-import "./foundations.css";
+import { Skeleton as SkeletonPrimitive } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 
-/** A static placeholder; its containing data surface owns the loading announcement. */
-export function Skeleton(props: { shape?: "line" | "card" | "circle"; class?: string }) {
-  return <div aria-hidden="true" class={`ui-skeleton ${props.class ?? ""}`} data-shape={props.shape ?? "line"} />;
+const shapes = { line: "h-6 w-full", card: "h-40 w-full rounded-xl", circle: "size-11 rounded-full" };
+
+/** A placeholder; its containing data surface owns the loading announcement. */
+export function Skeleton(props: { shape?: keyof typeof shapes; class?: string }) {
+  return <SkeletonPrimitive aria-hidden="true" class={cn(shapes[props.shape ?? "line"], props.class)} />;
 }

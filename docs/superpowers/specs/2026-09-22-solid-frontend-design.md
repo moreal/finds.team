@@ -44,14 +44,14 @@ The job list URL is the source of truth for search state. A canonical parser/ser
 
 ## Design system
 
-Pages may import only local design-system components, not Kobalte primitives directly. Layers are:
+Pages may import only local design-system components, not SolidUI or UI SDK components directly. Layers are:
 
 1. Semantic tokens for color, typography, spacing, radius, elevation, focus, z-index, and motion.
-2. Native-first controls: Button, Link, TextField, Badge, IconButton, Skeleton, and Separator.
-3. Kobalte wrappers: Dialog, Select, Combobox, Popover, Toast, Tabs, and Tooltip.
+2. SolidUI components on UI SDK, copied into `src/components/ui` and kept as upstream wrote them.
+3. finds.team wrappers in `src/ui`: Button, Link, TextField, Select, Combobox, Badge, IconButton, Skeleton, Card, Dialog, BottomSheet, Popover, Toast, Tabs, and Tooltip. Select stays native.
 4. Product patterns: PostingCard, FilterBuilder, ConnectionList, CrawlStatusCell, PasskeyList, AuditTimeline, and AsyncState.
 
-Styling uses route-aware global CSS plus CSS Modules and custom properties. A second utility or CSS-in-JS styling system is not introduced.
+Styling uses Tailwind CSS with the semantic tokens as its theme. Another utility or CSS-in-JS styling system is not introduced, and server markup carries no inline styles.
 
 ## Color system
 

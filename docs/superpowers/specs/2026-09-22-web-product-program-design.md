@@ -18,7 +18,7 @@ The repository has no frontend implementation and no user, account, role, creden
 
 - Use SolidJS 2 RC and TanStack Start 2 RC with full-document streaming SSR.
 - Use Relay compiler/runtime with an isolated local Solid 2 binding; generated types replace hand-written response types. Replace the local binding with upstream bindings once compatible.
-- Use Kobalte through local design-system wrappers, subject to the compatibility gate below.
+- Use SolidUI on UI SDK through local design-system wrappers. It replaces Kobalte, whose Solid 2 alpha failed the compatibility gate.
 - Use TanStack Virtual only after hydration and only where measured DOM size warrants it.
 - Use a same-origin reverse proxy, not a TanStack Start BFF.
 - During SSR, TanStack Start calls Spring GraphQL over an internal address and serializes request-scoped Relay records into the document.

@@ -17,30 +17,32 @@ import { AuditTimeline } from "../../features/admin/AuditTimeline";
 const documentFor = (render: Parameters<typeof renderToString>[0]) => new JSDOM(renderToString(render, { manifest: {} })).window.document;
 const options = [{ value: "solid", label: "Solid" }, { value: "rust", label: "Rust" }];
 
-it("keeps native dialog and select semantics through the product boundary", () => {
-  const doc = documentFor(() => <><Dialog trigger="열기" title="설정" closeLabel="닫기" /><Select label="기술" options={options} value={options[1]} getOptionValue={o => o.value} getOptionLabel={o => o.label} onChange={() => {}} /></>);
+it("renders a closed dialog trigger and a native select through the product boundary", () => {
+  const doc = documentFor(() => <><Dialog trigger="열기" title="설정" closeLabel="닫기" /><Select label="기술" name="skill" options={options} value="rust" onChange={() => {}} /></>);
   expect(doc.querySelector("button")?.getAttribute("aria-haspopup")).toBe("dialog");
-  expect(doc.querySelector("dialog")?.hasAttribute("open")).toBe(false);
-  expect(doc.querySelector("select")?.value).toBe("rust");
+  expect(doc.querySelector('[role="dialog"]')).toBeNull();
+  const select = doc.querySelector("select")!;
+  expect(select.value).toBe("rust");
+  expect(select.name).toBe("skill");
+  expect(select.labels?.[0].textContent).toBe("기술");
 });
 
-it("labels comboboxes and hides inactive popup content during SSR", () => {
+it("serves a labeled plain field in place of a combobox and hides inactive popup content", () => {
   const doc = documentFor(() => <><Combobox label="기술 검색" options={options} value="rust" onChange={() => {}} /><Popover trigger="필터" title="필터 설정"><button>적용</button></Popover><Tooltip label="도움말" content="검색 안내" /></>);
-  const input = doc.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  const input = doc.querySelector("input")!;
   expect(input.labels?.[0].textContent).toBe("기술 검색");
-  expect(input.value).toBe("Rust");
-  expect(input.getAttribute("aria-expanded")).toBe("false");
-  expect(doc.querySelector('[role="listbox"]')).toBeNull();
-  expect(doc.querySelector('[role="tooltip"]')).toBeNull();
+  expect(input.disabled).toBe(true);
+  expect(doc.body.textContent).not.toContain("필터 설정");
+  expect(doc.querySelector<HTMLElement>('[role="tooltip"]')?.hidden).toBe(true);
 });
 
-it("associates tabs with their panels and exposes only the selected panel", () => {
+it("exposes only the selected tab and its panel", () => {
   const doc = documentFor(() => <Tabs label="보기" value="jobs" onChange={() => {}} tabs={[{ value: "jobs", label: "공고", content: "공고 목록" }, { value: "companies", label: "회사", content: "회사 목록" }]} />);
   const tabs = doc.querySelectorAll('[role="tab"]');
-  expect(tabs[0].getAttribute("tabindex")).toBe("0");
-  expect(tabs[1].getAttribute("tabindex")).toBe("-1");
-  expect(doc.getElementById(tabs[0].getAttribute("aria-controls")!)?.textContent).toBe("공고 목록");
-  expect(doc.getElementById(tabs[1].getAttribute("aria-controls")!)?.hidden).toBe(true);
+  expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+  expect(tabs[1].getAttribute("aria-selected")).toBe("false");
+  const shown = [...doc.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter(panel => !panel.hidden);
+  expect(shown.map(panel => panel.textContent)).toEqual(["공고 목록"]);
 });
 
 it("announces notification and pagination state without removing existing postings", () => {

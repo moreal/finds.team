@@ -1,0 +1,38 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./solid-ui.css";
+@import "../ui/theme.css";
+
+@layer base {
+  * { @apply border-border; }
+  html { @apply bg-background text-foreground; }
+  body {
+    @apply bg-background font-sans text-base text-foreground antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3 { @apply font-semibold tracking-tight text-balance; }
+  p { text-wrap: pretty; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+[data-ui="input-group-control"]:focus-visible { outline: none; }
+
+[data-slot="input-group"]:has([data-ui="input-group-control"]:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
