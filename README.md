@@ -53,7 +53,8 @@ servers stop before the production build starts. Run it alone with
 Each route/theme/viewport check attaches a full-page PNG to Playwright results
 for visual review and checks horizontal overflow and visible keyboard focus.
 These main-route captures are review artifacts rather than host-dependent pixel
-goldens; catalog pixel baselines remain in `frontend/e2e/ui-catalog.spec.ts-snapshots`.
+goldens; catalog pixel baselines belong in `frontend/e2e/ui-catalog.spec.ts-snapshots`
+once they are recorded for the current design.
 Review the route captures when changing layout and retain them as CI artifacts.
 Catalog goldens are compared only on native macOS Chromium. On Linux, Windows,
 and remote browser connections, all catalog axe/control checks still run and

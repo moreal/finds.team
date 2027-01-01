@@ -1,7 +1,7 @@
 # Frontend compatibility foundation
 
-The validated baseline is Solid/Web `2.0.0-rc.9`, TanStack Start/Router
-`2.0.0-rc.8`, Relay compiler/runtime `20.1.1`, and Vite `8.3.8`.
+The baseline is Solid/Web `2.0.6`, TanStack Start/Router `2.0.0-rc.12`, Relay compiler/runtime `20.1.1`, and Vite `8.3.8`. Controls come from SolidUI on
+UI SDK, styled with Tailwind CSS 4.
 
 ## Resolved package matrix
 
@@ -12,49 +12,44 @@ lock resolve pnpm `12.10.1`.
 
 | Package | Resolved version | Scope |
 | --- | --- | --- |
-| `solid-js` / `@solidjs/web` | `2.0.0-rc.9` / `2.0.0-rc.9` | Active application runtime |
-| `@tanstack/solid-start` / `@tanstack/solid-router` | `2.0.0-rc.8` / `2.0.0-rc.8` | Active SSR/router runtime |
+| `solid-js` / `@solidjs/web` | `2.0.6` / `2.0.6` | Active application runtime |
+| `@tanstack/solid-start` / `@tanstack/solid-router` | `2.0.0-rc.12` / `2.0.0-rc.12` | Active SSR/router runtime |
 | `relay-runtime` / `relay-compiler` | `20.1.1` / `20.1.1` | Active runtime and build-time codegen |
 | `graphql` | `16.11.0` | Relay compiler input tooling |
 | `@tanstack/virtual-core` | `3.17.11` | Active virtual-list engine |
-| `tabbable` | `6.5.0` | Active native Dialog focus traversal |
-| `@kobalte/core` | `2.0.0-alpha.2` | Test-only failed candidate; native controls are active |
+| `@ui-sdk/solid` / `@ui-sdk/core` | `0.1.0-beta.26` / `0.1.0-beta.26` | Active control behavior under the SolidUI components |
+| `tailwindcss` / `@tailwindcss/vite` | `4.3.5` / `4.3.5` | Build-time styling |
+| `tw-animate-css` | `1.5.0` | Build-time overlay animations |
+| `class-variance-authority` / `clsx` / `tailwind-merge` | `0.7.1` / `2.1.1` / `3.7.3` | Class composition used by the SolidUI components |
 | `@tanstack/solid-virtual` | `3.13.40` | Test-only failed candidate; virtual-core is active |
-| `vite` / `vite-plugin-solid` | `8.3.8` / `3.0.0-next.27` | Build and Solid transform |
+| `vite` / `@solidjs/vite-plugin` | `8.3.8` / `3.0.1` | Build and Solid transform |
 | `vite-plugin-relay-lite` / `vite-plugin-cjs-interop` | `0.12.0` / `4.0.3` | Relay transform and runtime interop |
 | `typescript` / `vitest` | `5.9.3` / `5.0.5` | Type and unit-test gates |
 | `@playwright/test` | `1.63.0` | Browser compatibility gate |
-| `@solidjs/testing-library` / `@testing-library/jest-dom` | `1.0.0-beta.3` / `7.0.1` | DOM test support |
+| `@solidjs/testing-library` / `@testing-library/jest-dom` | `1.0.0-rc.2` / `7.0.1` | DOM test support |
 | `jsdom` / `@types/jsdom` | `28.1.0` / `28.0.3` | DOM test environment and types |
 | `@types/node` / `@types/relay-runtime` | `24.10.0` / `20.1.1` | Type-only tooling |
 
 ## Peer policy, overrides, and remaining diagnostics
 
 `.npmrc` keeps `strict-peer-dependencies=false` only for this prerelease
-compatibility foundation. `pnpm-workspace.yaml` contains exactly three scoped
-`allowedVersions` entries:
+compatibility foundation. `pnpm-workspace.yaml` contains exactly one scoped
+`allowedVersions` entry:
 
 | Override | Declared peer | Resolved peer | Scope and evidence |
 | --- | --- | --- | --- |
-| `@kobalte/core>solid-js` | exact `2.0.0-rc.3` | `2.0.0-rc.9` | Test-only Kobalte candidate; its real hydration gate fails and the native fallback remains active. |
-| `@kobalte/core>@solidjs/web` | exact `2.0.0-rc.3` | `2.0.0-rc.9` | Same test-only Kobalte probe; not a runtime compatibility claim. |
-| `@tanstack/solid-virtual>solid-js` | `^1.3.0` | `2.0.0-rc.9` | Test-only Solid adapter probe; its production bundle fails and virtual-core remains active. |
+| `@tanstack/solid-virtual>solid-js` | `^1.3.0` | `2.0.6` | Test-only Solid adapter probe; its production bundle fails and virtual-core remains active. |
 
 `pnpm peers check` intentionally remains nonzero. Every reported mismatch is
 named here; none has an additional override:
 
 | Packages reporting the peer | Wanted | Installed | Scope |
 | --- | --- | --- | --- |
-| `@kobalte/utils@2.0.0-alpha.0` → `@solidjs/web`, `solid-js` | exact `2.0.0-rc.0` | `2.0.0-rc.9` | Transitive test-only Kobalte candidate. |
-| `@solid-primitives/utils@6.4.1`, `refs@1.1.4`, `static-store@0.1.4`, `styles@0.1.4`, `rootless@1.5.4`, `scheduled@1.5.3`, `event-listener@2.4.6`, `media@2.3.6`, `keyboard@1.3.7`, `bounds@0.1.7`, `resize-observer@2.2.0` → `solid-js` | `^1.6.12` | `2.0.0-rc.9` | Transitive through the TanStack router's Solid devtools graph; covered by SSR, hydration, DOM, type, browser, and build gates. |
-| `@solid-devtools/logger@0.9.11`, `shared@0.20.0`, `debugger@0.28.1` → `solid-js` | `^1.9.0` | `2.0.0-rc.9` | Transitive through `@tanstack/solid-router@2.0.0-rc.8`; same active-runtime gate coverage. |
+| `@solid-primitives/utils@6.4.1`, `refs@1.1.4`, `static-store@0.1.4`, `styles@0.1.4`, `rootless@1.5.4`, `scheduled@1.5.3`, `event-listener@2.4.6`, `media@2.3.6`, `keyboard@1.3.7`, `bounds@0.1.7`, `resize-observer@2.2.0` → `solid-js` | `^1.6.12` | `2.0.6` | Transitive through the TanStack router's Solid devtools graph; covered by SSR, hydration, DOM, type, browser, and build gates. |
+| `@solid-devtools/logger@0.9.11`, `shared@0.20.0`, `debugger@0.28.1` → `solid-js` | `^1.9.0` | `2.0.6` | Transitive through `@tanstack/solid-router@2.0.0-rc.12`; same active-runtime gate coverage. |
 | `vite-plugin-relay-lite@0.12.0` → `vite` | `^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0` | `8.3.8` | Build-time Relay transform; covered by codegen, query, hydration, typecheck, and production-build gates. |
 
-The only package patch is scoped to `@tanstack/solid-start@2.0.0-rc.8`
-(`d42e4d6f8a1e052341af34680b1cae9e42c41672d69e1aba20a885569e830035`
-in the lock). It maps that RC's removed Solid Web rc.8 server-function URL
-helpers to rc.9's action-URL helpers. Native rc.9 imports for every other
-consumer remain unchanged; remove the patch when TanStack consumes the rc.9 API.
+No package is patched.
 
 ## Relay runtime boundary
 
@@ -75,7 +70,6 @@ consumer remain unchanged; remove the patch when TanStack consumes the rc.9 API.
   `shell: true`; our launcher passes argument arrays without a shell.
 - Existing Solid 1 peer declarations under Solid devtools/primitives remain
   upstream metadata mismatches from the scaffold. No Solid 1 runtime is added.
-- The existing consumer-scoped TanStack Start patch is unchanged.
 
 Route loaders preload and await their Relay queries before Start dehydrates the
 router. Only `RecordSource.toJSON()` enters Start's nonce-protected serialization;
@@ -100,11 +94,12 @@ administration, the primary-route accessibility/keyboard matrix, and concurrent
 SSR isolation), the production build, then `test:built` against the
 emitted artifacts. That final suite verifies nonce-only CSP, a unique nonce on
 every script, one hydration bootstrap, no dynamic evaluation, and no internal
-GraphQL endpoint in the client bundle. The opt-in Kobalte and Solid Virtual
-failure reproductions below remain outside the passing gate.
+GraphQL endpoint in the client bundle. The opt-in Solid Virtual failure
+reproduction below remains outside the passing gate.
 
-Catalog pixel comparisons use the committed Darwin goldens only with native
-macOS Chromium. Linux, Windows, and remote browser connections still run every
+Catalog pixel comparisons run only with native macOS Chromium. The Darwin goldens
+of the previous design were removed with it; record and review new ones with
+`--update-snapshots` before relying on that comparison. Linux, Windows, and remote browser connections still run every
 catalog accessibility/control assertion and save/attach screenshot artifacts
 under `frontend/test-results`; they do not look for absent platform goldens.
 Those runs require artifact review for visual changes, not an automatic pixel
@@ -117,80 +112,58 @@ Fixture configuration never selects live infrastructure from environment
 variables. Live backend/Caddy checks use the separate production configuration:
 `FINDS_PUBLIC_ORIGIN=http://127.0.0.1:8080 pnpm --dir frontend test:production`.
 
-## KOBALTE-ALPHA2-SOLID-RC9
+## SolidUI and UI SDK
 
-The active `src/ui/kobalte/Dialog.tsx` and `Select.tsx` adapters use native
-`<dialog>` and `<select>`. Their public declarations expose local props and
-Solid JSX types only; product components import these local paths. `Dialog`
-manages modal opening, keyboard focus traversal, Escape, native form dismissal,
-and trigger focus restoration. `Select<T>` is controlled, returns the original
-option object, and submits `getOptionValue(option)` through its native form
-control. Option values must be unique. Dialogs become modal after hydration.
+Three layers separate upstream code from product code:
 
-Focus traversal uses `tabbable@6.5.0` for visibility-aware native tab order,
-including contenteditable fields. It respects handled keyboard events and only
-cancels default Tab traversal after focus succeeds. Both controlled adapters
-reconcile native DOM changes after Solid's updates settle, so a parent can
-decline a dialog dismissal or select change without changing its prop. Dialog
-dimensions include padding and borders in their viewport limits.
+- `src/components/ui/` holds SolidUI components copied by `solidui-cli@1.0.3`
+  (`components.json`, style `vega`). Keep them as upstream wrote them so they can
+  be refreshed; delete a component nobody imports.
+- `src/ui/` is the finds.team design system. It adapts those components to our
+  tokens, target sizes, Korean wording, and server rendering. Pages and features
+  import only from here.
+- `src/ui/theme.css` maps the approved palette to SolidUI's variables for light,
+  dark, and the system preference. `src/styles/app.css` is the only stylesheet
+  entry; `src/styles/solid-ui.css` carries the state variants the components use.
 
-`@kobalte/core@2.0.0-alpha.2` declares exact Solid/Web peers at `2.0.0-rc.3`.
-The workspace explicitly allows this package's peers to resolve to our pinned
-`2.0.0-rc.9` for the compatibility probe. The alpha passes TypeScript but fails
-the real production SSR/client hydration gate: the browser reports
-`[REACTIVITY_HALTED]` and `Hydration Mismatch. Unable to find DOM nodes for
-hydration key: A19000203l40`. Its hidden select also emits inline style attributes
-blocked by the existing CSP. The policy is unchanged.
+Add a component with `pnpm dlx solidui-cli@1.0.3 add <name>` from `frontend/`, then
+wrap it in `src/ui/`. UI SDK is a beta: pin it exactly and run the gate below on
+every update.
 
-The alpha is absent from runtime dependencies. Its exact pin remains a
-development dependency solely to reproduce the preserved candidate wrappers in
-`src/ui/kobalte/__tests__/alpha/`. The `kobalte-alpha` Playwright project retains
-the failed SSR/hydration and keyboard tests, skipped by default with this issue
-reference.
+The Content Security Policy is unchanged, so server markup must not contain
+`style` attributes. UI SDK's Select, Combobox, and Checkbox render hidden form
+inputs with inline styles on the server. Therefore:
 
-The alpha's transitive `@kobalte/utils@2.0.0-alpha.0` also declares exact
-Solid/Web `2.0.0-rc.0` peers. `pnpm peers check` therefore remains nonzero for
-that test-only mismatch and the pre-existing Solid devtools/primitives and
-Relay-plugin metadata mismatches above. No compatibility override is asserted
-for the utils package.
+- `Select` wraps the native `<select>`, which also works before hydration and
+  opens the platform picker on phones.
+- `Combobox` and `MultiCombobox` render a plain labelled field until hydration.
+- `Checkbox` is used only in content that appears after a client action.
 
-Reproduce the failure with:
-
-```sh
-KOBALTE_COMPATIBILITY=1 pnpm --dir frontend exec playwright test e2e/kobalte-hydration.spec.ts --project=kobalte-alpha
-```
-
-Replace the native implementations only when a compatible Kobalte build passes
-the same behavior gate without weakening the CSP. Remove the alpha fixtures,
-development dependency, and package-scoped peer override when they are no longer
-needed. The alpha override does not claim production compatibility.
-
-Run the local API gate (Playwright `1.63.0`):
+UI SDK adds its own rules through constructed stylesheets, which the policy allows.
 
 ```sh
 pnpm --dir frontend exec playwright install chromium
-pnpm --dir frontend test --run src/ui/kobalte
-pnpm --dir frontend exec playwright test e2e/kobalte-hydration.spec.ts
+pnpm --dir frontend test --run src/ui
+pnpm --dir frontend exec playwright test e2e/controls-hydration.spec.ts e2e/composites.spec.ts
 ```
 
-The fixture builds real production-mode Solid SSR and client bundles and serves
-them under the application's nonce-only CSP. It does not add a product route.
-Hydration tests retain references to SSR nodes while the client bundle is paused,
-then check that hydration reuses those nodes. Every browser warning/error fails
-the gate, including diagnostics during interaction.
+`src/ui/__tests__/hydration.test.tsx` builds production SSR and client bundles of
+the controls and the job filters, checks that the served HTML has no `style`
+attribute, hydrates it in jsdom, and drives buttons, fields, overlays, tabs, and
+comboboxes. The Playwright specs repeat this in a browser under the application's
+nonce-only CSP and fail on any console warning or error.
 
-On the validated macOS host, headless Chromium and WebKit cannot drive a native
-select popup with synthetic ArrowDown/Enter, even for a plain HTML select outside
-Solid. Firefox also fails to launch its temporary profile. Use Linux Chromium
-for this complete keyboard gate; a local Linux browser server is supported:
+On macOS, headless Chromium and WebKit cannot drive a native select popup with
+synthetic ArrowDown/Enter, even for a plain HTML select outside Solid. Use Linux
+Chromium for the complete keyboard gate; a local Linux browser server is supported:
 
 ```sh
 docker run --rm --init --publish 127.0.0.1:3300:3000 mcr.microsoft.com/playwright:v1.63.0-noble npx -y playwright@1.63.0 run-server --host 0.0.0.0 --port 3000
 # In another terminal; choose a free local port if 3300 is occupied.
-PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3300/ PW_TEST_CONNECT_EXPOSE_NETWORK='<loopback>' pnpm --dir frontend exec playwright test e2e/kobalte-hydration.spec.ts
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3300/ PW_TEST_CONNECT_EXPOSE_NETWORK='<loopback>' pnpm --dir frontend exec playwright test e2e/controls-hydration.spec.ts
 ```
 
-## SOLID-VIRTUAL3-SOLID-RC9
+## SOLID-VIRTUAL3-SOLID2
 
 `src/ui/virtual/VirtualList.tsx` uses `@tanstack/virtual-core@3.17.11` with
 Solid 2's `onSettled` lifecycle and two-phase effects. Product code imports only
@@ -209,7 +182,7 @@ without recreating the row's subtree or local state:
 ```
 
 The exact `@tanstack/solid-virtual@3.13.40` candidate declares `solid-js@^1.3.0`.
-With the package-scoped peer allowance resolving it to `2.0.0-rc.9`, the actual
+With the package-scoped peer allowance resolving it to `2.0.6`, the actual
 production SSR/client browser harness fails during bundling: `"./store" is not
 exported` by Solid 2. The adapter also imports removed `createComputed`,
 `mergeProps`, and `onMount` APIs. It cannot reach hydration on this baseline;
@@ -279,7 +252,8 @@ pnpm --dir frontend test --run src/ui/virtual
 pnpm --dir frontend exec playwright test e2e/virtual-list.spec.ts
 ```
 
-The 20 real-browser cases pass on macOS Chromium and Linux Chromium. They cover
+The 20 real-browser cases passed on macOS Chromium and Linux Chromium with Solid
+`2.0.0-rc.9`; rerun them on the current versions. They cover
 retained SSR nodes with no diagnostics, caller/measurement gating, growth and
 shrink, disabling, initially empty data, resizing, variable-height end/back
 scrolling, child DOM/state retention with live item/index updates, scrolled mode
@@ -290,5 +264,4 @@ container invalidation with the sample offscreen, no sample remounts during
 ordinary scroll estimate corrections, and forward/backward keyboard traversal
 through 35 rows. SSR assertions check the exact 20-row page and retained
 child identity/text after hydration. All browser
-console warnings/errors fail the gate. The shared fixture also keeps all 16
-native-control browser cases passing on Linux Chromium.
+console warnings/errors fail the gate.
