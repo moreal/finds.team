@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 import { createContentSecurityPolicy } from "../../src/security/csp.ts";
 
@@ -17,12 +17,6 @@ async function bundle(server: boolean, fixture = "controls") {
       "solid-js/web": "@solidjs/web",
       ...(process.env.SOLID_VIRTUAL_COMPATIBILITY === "1" ? {
         "../../src/ui/virtual/VirtualList": resolve(import.meta.dirname, "../../src/ui/virtual/__tests__/solid/VirtualList.tsx"),
-      } : {}),
-      ...(process.env.KOBALTE_COMPATIBILITY === "1" ? {
-        "./kobalte/Dialog": resolve(import.meta.dirname, "../../src/ui/kobalte/__tests__/alpha/Dialog.tsx"),
-        "./kobalte/Select": resolve(import.meta.dirname, "../../src/ui/kobalte/__tests__/alpha/Select.tsx"),
-        "../../src/ui/kobalte/Dialog": resolve(import.meta.dirname, "../../src/ui/kobalte/__tests__/alpha/Dialog.tsx"),
-        "../../src/ui/kobalte/Select": resolve(import.meta.dirname, "../../src/ui/kobalte/__tests__/alpha/Select.tsx"),
       } : {}),
     } },
     define: { "process.env.NODE_ENV": '"production"' },

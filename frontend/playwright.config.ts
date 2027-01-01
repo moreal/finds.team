@@ -13,12 +13,6 @@ export default defineConfig({
       { name: `catalog-desktop-${colorScheme}`, testMatch: "ui-catalog.spec.ts", use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4175", colorScheme } },
       { name: `catalog-mobile-${colorScheme}`, testMatch: "ui-catalog.spec.ts", use: { ...devices["Pixel 7"], baseURL: "http://127.0.0.1:4175", colorScheme } },
     ])),
-    {
-      name: "kobalte-alpha",
-      testMatch: "kobalte-hydration.spec.ts",
-      grep: /hydrates the|traps forward|Escape closes|ArrowDown/,
-      use: { ...devices["Desktop Chrome"] },
-    },
   ],
   webServer: [{
     command: "node e2e/fixtures/server.ts",

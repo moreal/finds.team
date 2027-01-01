@@ -2,9 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const diagnostics = new WeakMap<Page, string[]>();
 
-test.beforeEach(async ({ page }, info) => {
-  test.skip(info.project.name === "kobalte-alpha" && process.env.KOBALTE_COMPATIBILITY !== "1",
-    "KOBALTE-ALPHA2-SOLID-RC9: COMPATIBILITY.md#kobalte-alpha2-solid-rc9; opt in to reproduce the pinned alpha hydration failure");
+test.beforeEach(async ({ page }) => {
   const messages: string[] = [];
   diagnostics.set(page, messages);
   page.on("console", (message) => {
@@ -68,17 +66,14 @@ test("Escape closes the hydrated dialog and restores trigger focus", async ({ pa
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
-test("ArrowDown and Enter commit a typed select value after hydration", async ({ page }, info) => {
+test("ArrowDown and Enter commit a typed select value after hydration", async ({ page }) => {
   const control = page.getByLabel("Role", { exact: true });
   await control.focus();
   await expect(control).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  // Kobalte's first ArrowDown opens its listbox at the current selection;
-  // a native select moves to the next option immediately on Linux.
-  if (info.project.name === "kobalte-alpha") await page.keyboard.press("ArrowDown");
   // macOS headless Chromium does not navigate its native popup with arrows
   // (also reproduced with a plain HTML select). Native typeahead still works.
-  if (process.platform === "darwin" && info.project.name !== "kobalte-alpha") await page.keyboard.press("e");
+  if (process.platform === "darwin") await page.keyboard.press("e");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status", { name: "Selected role" })).toHaveText("Engineering");
   expect(await control.evaluate((node) => new FormData((node as HTMLSelectElement).form!).get("role"))).toBe("engineering");

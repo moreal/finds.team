@@ -4,7 +4,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { fetchQuery } from "relay-runtime";
 import { build } from "vite";
 import relay from "vite-plugin-relay-lite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { createServerRelayEnvironment } from "../environment";

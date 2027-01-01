@@ -2,11 +2,7 @@ packages:
   - frontend
 peerDependencyRules:
   allowedVersions:
-    '@tanstack/solid-virtual>solid-js': 2.0.0-rc.9
-    '@kobalte/core>solid-js': 2.0.0-rc.9
-    '@kobalte/core>@solidjs/web': 2.0.0-rc.9
-patchedDependencies:
-  '@tanstack/solid-start@2.0.0-rc.8': patches/@tanstack__solid-start@2.0.0-rc.8.patch
+    '@tanstack/solid-virtual>solid-js': 2.0.6
 overrides:
   minimatch@10: ^11.0.8
   parse5: ^8.1.1

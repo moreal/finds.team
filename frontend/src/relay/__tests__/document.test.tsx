@@ -48,7 +48,7 @@ it("serializes only records through the nonce-protected Start document boundary"
   expect(snapshot.relayRecords).toEqual(router.options.context!.relayEnvironment.getStore().getSource().toJSON());
 
   await router.serverSsr!.dehydrate();
-  const response = renderRouterToString({
+  const response = await renderRouterToString({
     router, responseHeaders: new Headers(), manifest: {},
     children: () => <RouterServer router={router} />,
   });
