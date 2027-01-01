@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "vite";
 import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 
 import { createContentSecurityPolicy } from "../../src/security/csp.ts";
 
@@ -11,9 +12,9 @@ async function bundle(server: boolean, fixture = "controls") {
   const output = await build({
     configFile: false,
     root: resolve(import.meta.dirname, "../.."),
-    plugins: [solid({ ssr: true })],
+    plugins: [tailwindcss(), solid({ ssr: true })],
     logLevel: "warn",
-    resolve: { alias: {
+    resolve: { tsconfigPaths: true, alias: {
       "solid-js/web": "@solidjs/web",
       ...(process.env.SOLID_VIRTUAL_COMPATIBILITY === "1" ? {
         "../../src/ui/virtual/VirtualList": resolve(import.meta.dirname, "../../src/ui/virtual/__tests__/solid/VirtualList.tsx"),
@@ -30,20 +31,17 @@ async function bundle(server: boolean, fixture = "controls") {
     },
   });
   if ("close" in output) throw new Error("Expected one-shot build");
-  const code = (Array.isArray(output) ? output[0] : output).output.find((chunk) => chunk.type === "chunk");
+  const files = (Array.isArray(output) ? output[0] : output).output;
+  const code = files.find((chunk) => chunk.type === "chunk");
   if (code?.type !== "chunk") throw new Error("Expected JavaScript bundle");
-  return code.code;
+  const css = files.flatMap((file) => file.type === "asset" && file.fileName.endsWith(".css") ? [String(file.source)] : []).join("");
+  return { code: code.code, css };
 }
 
-const [serverCode, clientCode] = await Promise.all([bundle(true), bundle(false)]);
+const [{ code: serverCode }, { code: clientCode, css }] = await Promise.all([bundle(true), bundle(false)]);
 const { renderControls } = await import(`data:text/javascript;base64,${Buffer.from(serverCode).toString("base64")}`);
-const [virtualServerCode, virtualClientCode] = await Promise.all([bundle(true, "virtual"), bundle(false, "virtual")]);
+const [{ code: virtualServerCode }, { code: virtualClientCode }] = await Promise.all([bundle(true, "virtual"), bundle(false, "virtual")]);
 const { renderControls: renderVirtual } = await import(`data:text/javascript;base64,${Buffer.from(virtualServerCode).toString("base64")}`);
-const css = await readFile(new URL("../../src/ui/kobalte/kobalte.css", import.meta.url), "utf8")
-  + await readFile(new URL("../../src/ui/tokens.css", import.meta.url), "utf8")
-  + (await readFile(new URL("../../src/ui/foundations.css", import.meta.url), "utf8")).replace(/@import[^;]+;/g, "")
-  + (await readFile(new URL("../../src/ui/composites.css", import.meta.url), "utf8")).replace(/@import[^;]+;/g, "")
-  + await readFile(new URL("regression.css", import.meta.url), "utf8");
 const virtualCss = await readFile(new URL("../../src/ui/virtual/virtual.css", import.meta.url), "utf8")
   + await readFile(new URL("virtual.css", import.meta.url), "utf8");
 

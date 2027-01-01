@@ -57,7 +57,7 @@ test("placeholder text meets normal-text contrast in both themes", async ({ page
 
 test("native controls meet hit targets and expose focus, hover and active states", async ({ page }, info) => {
   const minimum = info.project.name.includes("mobile") ? 44 : 40;
-  for (const control of await page.locator("button:visible, input:visible, a.ui-link:visible").all()) {
+  for (const control of await page.locator("button:visible, input:visible, select:visible, main a:visible").all()) {
     const bounds = await control.boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(minimum);
     expect(bounds?.width).toBeGreaterThanOrEqual(minimum);
@@ -98,5 +98,5 @@ test("hydrated updates preserve button state, descriptions and tabular counts", 
   await expect(page.getByRole("button", { name: "저장 중" })).toBeDisabled();
   await expect(page.getByLabel("이메일", { exact: true })).toHaveAccessibleDescription("업무용 이메일을 입력하세요. 이메일 형식을 확인하세요.");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator(".ui-skeleton").first().evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
+  expect(await page.locator('[data-slot="skeleton"]').first().evaluate((node) => getComputedStyle(node).animationIterationCount)).toBe("1");
 });

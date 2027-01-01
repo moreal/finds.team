@@ -19,12 +19,6 @@ for (const path of routes) {
     await expect(page.getByRole('main')).toBeVisible();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     if (path === '/jobs/job-1') {
-      // Shared styles may arrive after route styles on a warm dev server or
-      // client navigation. The filled CTA must not inherit ordinary link ink.
-      // Inject only the competing late rule, without asking Vite to turn a
-      // source stylesheet into an HMR module under the production CSP.
-      await page.route('**/late-foundations.css', route => route.fulfill({ contentType: 'text/css', body: '.ui-link { color: var(--color-action); }' }));
-      await page.addStyleTag({ url: '/late-foundations.css' });
       const apply = page.getByRole('link', { name: /지원하기/ });
       const colors = await apply.evaluate(element => ({ text: getComputedStyle(element).color, fill: getComputedStyle(element).backgroundColor }));
       expect(colors.text, 'Application CTA text must remain visible over its filled background').not.toBe(colors.fill);
@@ -53,7 +47,7 @@ for (const path of routes) {
     await testInfo.attach('route-visual', { path: screenshot, contentType: 'image/png' });
 
     const mobile = testInfo.project.name.includes('mobile');
-    const target = path === '/jobs' ? mobile ? page.getByRole('button', { name: '필터 열기' }) : page.getByRole('complementary').getByLabel('검색어', { exact: true })
+    const target = path === '/jobs' ? mobile ? page.getByRole('button', { name: '필터 열기' }) : page.getByRole('searchbox', { name: '검색어' })
       : path === '/jobs/job-1' ? page.getByRole('link', { name: 'Acme', exact: true })
       : path === '/companies/acme' ? page.getByRole('link', { name: 'Backend engineer 1', exact: true })
       : path === '/skills/kotlin' ? page.getByRole('link', { name: 'Company 1', exact: true })

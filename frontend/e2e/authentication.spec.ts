@@ -594,7 +594,7 @@ test('ordinary refresh after an account switch clears protected records and requ
   await expect(page.getByRole('link', { name: 'Passkey로 로그인' })).toBeVisible();
   await expect(page.getByLabel('Laptop 이름')).toHaveCount(0);
   await expect(page.getByText('Other account private key')).toHaveCount(0);
-  await expect(page.locator('.security-page')).not.toHaveAttribute('data-account-id', /user-/);
+  await expect(page.getByRole('main')).not.toHaveAttribute('data-account-id', /user-/);
 });
 
 test('semantic viewer FORBIDDEN never serializes protected account records in SSR', async ({ page }) => {

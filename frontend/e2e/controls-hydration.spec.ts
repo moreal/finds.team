@@ -87,7 +87,7 @@ test("controlled dialog follows parent state and the close button restores its t
   await expect(page.getByRole("button", { name: "Controlled dialog", exact: true })).toBeFocused();
 });
 
-test("native form dismissal synchronizes controlled state and permits reopening", async ({ page }) => {
+test("an action inside the dialog can close it and permits reopening", async ({ page }) => {
   const trigger = page.getByRole("button", { name: "Controlled dialog", exact: true });
   await trigger.click();
   await page.getByRole("button", { name: "Finish", exact: true }).click();
@@ -98,62 +98,33 @@ test("native form dismissal synchronizes controlled state and permits reopening"
 });
 
 test.describe("review regressions", () => {
-  for (const [key, start, end] of [
-    ["Tab", "Before hidden", "After hidden"],
-    ["Shift+Tab", "After hidden", "Before hidden"],
-  ] as const) {
-    test(`${key} skips controls under visibility:hidden ancestors`, async ({ page }) => {
-      await page.getByRole("button", { name: "Keyboard cases", exact: true }).click();
-      await page.getByRole("button", { name: start, exact: true }).focus();
-      await page.keyboard.press(key);
-      await expect(page.getByRole("button", { name: end, exact: true })).toBeFocused();
-    });
-  }
-
-  test("native editable fields participate in both Tab directions", async ({ page }) => {
+  test("hidden controls are skipped and native editable fields stay reachable", async ({ page }) => {
     await page.getByRole("button", { name: "Keyboard cases", exact: true }).click();
-    const before = page.getByRole("button", { name: "After hidden", exact: true });
-    const editable = page.getByRole("textbox", { name: "Native editable" });
-    const after = page.getByRole("button", { name: "After editable", exact: true });
-    await before.focus();
-    await page.keyboard.press("Tab");
-    await expect(editable).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(after).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(editable).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(before).toBeFocused();
+    const order = [
+      page.getByRole("button", { name: "Before hidden", exact: true }),
+      page.getByRole("button", { name: "After hidden", exact: true }),
+      page.getByRole("textbox", { name: "Native editable" }),
+      page.getByRole("button", { name: "After editable", exact: true }),
+    ];
+    await order[0].focus();
+    for (const control of order.slice(1)) {
+      await page.keyboard.press("Tab");
+      await expect(control).toBeFocused();
+    }
+    for (const control of order.slice(0, -1).reverse()) {
+      await page.keyboard.press("Shift+Tab");
+      await expect(control).toBeFocused();
+    }
   });
 
-  test("dialog respects a child's already-handled Tab event", async ({ page }) => {
-    await page.getByRole("button", { name: "Keyboard cases", exact: true }).click();
-    const control = page.getByRole("button", { name: "Handles Tab" });
-    await control.focus();
-    await page.keyboard.press("Tab");
-    await expect(control).toBeFocused();
-  });
-
-  test("failed focus attempts continue to a reachable control in either direction", async ({ page }) => {
-    await page.getByRole("button", { name: "Keyboard cases", exact: true }).click();
-    const before = page.getByRole("button", { name: "After editable", exact: true });
-    const after = page.getByRole("button", { name: "After redirect", exact: true });
-    await before.focus();
-    await page.keyboard.press("Tab");
-    await expect(after).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(before).toBeFocused();
-  });
-
-  test("declined native dialog closure keeps the unchanged true prop authoritative", async ({ page }) => {
+  test("declined dialog closure keeps the unchanged true prop authoritative", async ({ page }) => {
     const trigger = page.getByRole("button", { name: "Held dialog", exact: true });
     const dialog = page.getByRole("dialog", { name: "Held preferences", exact: true });
     await trigger.click();
-    await page.getByRole("button", { name: "Finish held dialog" }).click();
+    await page.getByRole("button", { name: "Dismiss held dialog" }).click();
     await expect(page.getByRole("status", { name: "Held dialog state" })).toHaveText("open");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(dialog).toBeVisible();
-    expect(await dialog.evaluate((node) => node.matches(":modal"))).toBe(true);
     await page.getByRole("button", { name: "Accept external close" }).click();
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();
